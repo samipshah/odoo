@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="purchase_order_form_dm_weight" model="ir.ui.view">
+        <field name="name">purchase.order.form.dm.weight</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_qty']" position="after">
+                <field name="dm_by_weight" optional="hide"/>
+                <field name="dm_est_weight" optional="show" invisible="not dm_by_weight"/>
+                <field name="dm_rate_per_kg" optional="show" invisible="not dm_by_weight" readonly="1" force_save="1"/>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='qty_invoiced']" position="after">
+                <field name="dm_received_weight" string="Recv. kg" optional="show" column_invisible="parent.state != 'purchase'" invisible="not dm_by_weight"/>
+                <field name="dm_billed_weight" string="Billed kg" optional="show" column_invisible="parent.state != 'purchase'" invisible="not dm_by_weight"/>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="attributes">
+                <attribute name="readonly">qty_invoiced != 0 or dm_by_weight</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="product_supplierinfo_tree_dm_weight" model="ir.ui.view">
+        <field name="name">product.supplierinfo.list.dm.weight</field>
+        <field name="model">product.supplierinfo</field>
+        <field name="inherit_id" ref="product.product_supplierinfo_tree_view"/>
+        <field name="arch" type="xml">
+            <field name="price" position="before">
+                <field name="dm_by_weight" column_invisible="1"/>
+                <field name="dm_price_per_kg" optional="show" invisible="not dm_by_weight"/>
+                <field name="dm_weight_per_piece" optional="show" invisible="not dm_by_weight"/>
+            </field>
+            <field name="price" position="attributes">
+                <attribute name="readonly">dm_by_weight and dm_price_per_kg</attribute>
+                <attribute name="force_save">1</attribute>
+            </field>
+        </field>
+    </record>
+    <record id="product_supplierinfo_form_dm_weight" model="ir.ui.view">
+        <field name="name">product.supplierinfo.form.dm.weight</field>
+        <field name="model">product.supplierinfo</field>
+        <field name="inherit_id" ref="product.product_supplierinfo_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//label[@for='price']" position="before">
+                <field name="dm_by_weight" invisible="1"/>
+                <field name="dm_price_per_kg" invisible="not dm_by_weight"/>
+                <field name="dm_weight_per_piece" invisible="not dm_by_weight"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

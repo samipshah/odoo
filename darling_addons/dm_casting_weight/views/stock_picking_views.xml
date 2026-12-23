@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_picking_form_dm_weight" model="ir.ui.view">
+        <field name="name">stock.picking.form.dm.weight</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <field name="move_ids" position="before">
+                <field name="dm_has_weight_lines" invisible="1"/>
+            </field>
+            <xpath expr="//field[@name='move_ids']/list/field[@name='quantity']" position="after">
+                <field name="dm_by_weight" column_invisible="True"/>
+                <field name="dm_weight" string="Weight (kg)"
+                       column_invisible="not parent.dm_has_weight_lines or parent.state == 'draft'"
+                       invisible="not dm_by_weight"
+                       readonly="state in ('done', 'cancel')"
+                       required="dm_by_weight and quantity and state not in ('done', 'cancel', 'draft')"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
