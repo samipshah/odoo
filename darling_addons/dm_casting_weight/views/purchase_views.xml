@@ -7,7 +7,8 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='order_line']/list/field[@name='product_qty']" position="after">
                 <field name="dm_by_weight" optional="hide"/>
-                <field name="dm_est_weight" optional="show" invisible="not dm_by_weight"/>
+                <field name="dm_weight_per_unit" optional="show" invisible="not dm_by_weight"/>
+                <field name="dm_est_weight" string="Total kg" optional="show" invisible="not dm_by_weight"/>
                 <field name="dm_rate_per_kg" optional="show" invisible="not dm_by_weight" readonly="1" force_save="1"/>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='qty_invoiced']" position="after">
@@ -16,6 +17,8 @@
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="attributes">
                 <attribute name="readonly">qty_invoiced != 0 or dm_by_weight</attribute>
+                <attribute name="invisible">dm_by_weight</attribute>
+                <attribute name="force_save">1</attribute>
             </xpath>
         </field>
     </record>

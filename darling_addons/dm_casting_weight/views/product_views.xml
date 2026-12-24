@@ -7,6 +7,8 @@
         <field name="arch" type="xml">
             <field name="purchase_method" position="after">
                 <field name="dm_priced_by_weight"/>
+                <field name="dm_weight_tol_minus" invisible="not dm_priced_by_weight"/>
+                <field name="dm_weight_tol_plus" invisible="not dm_priced_by_weight"/>
             </field>
         </field>
     </record>

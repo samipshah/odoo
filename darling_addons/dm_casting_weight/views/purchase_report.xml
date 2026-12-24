@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Purchase order / RFQ PDF: weight-priced lines show kg per unit, total kg and rate per kg instead of a unit price -->
+    <template id="report_purchaseorder_document_dm_weight" inherit_id="purchase.report_purchaseorder_document">
+        <xpath expr="//table[hasclass('o_main_table')]" position="before">
+            <t t-set="dm_lines" t-value="o.order_line.filtered(lambda l: not l.display_type and l.product_qty != 0)"/>
+            <t t-set="dm_has_wt" t-value="any(dm_lines.mapped('dm_by_weight'))"/>
+            <t t-set="dm_all_wt" t-value="dm_lines and all(dm_lines.mapped('dm_by_weight'))"/>
+            <t t-set="dm_extra_cols" t-value="(3 if dm_has_wt else 0) - (1 if dm_all_wt else 0)"/>
+        </xpath>
+        <xpath expr="//th[@name='th_quantity']" position="after">
+            <t t-if="dm_has_wt">
+                <th name="th_dm_kg_unit" class="text-end"><strong>Kg / unit</strong></th>
+                <th name="th_dm_total_kg" class="text-end"><strong>Total kg</strong></th>
+                <th name="th_dm_rate_kg" class="text-end"><strong>Rate / kg</strong></th>
+            </t>
+        </xpath>
+        <xpath expr="//th[@name='th_price_unit']" position="attributes">
+            <attribute name="t-if">not dm_all_wt</attribute>
+        </xpath>
+        <xpath expr="//td[span[@t-field='line.product_qty']]" position="after">
+            <t t-if="dm_has_wt">
+                <t t-if="line.dm_by_weight">
+                    <td class="text-end"><span t-field="line.dm_weight_per_unit"/></td>
+                    <td class="text-end"><span t-field="line.dm_est_weight"/></td>
+                    <td class="text-end"><span t-field="line.dm_rate_per_kg"
+                        t-options='{"widget": "monetary", "display_currency": o.currency_id}'/></td>
+                </t>
+                <t t-else="">
+                    <td/><td/><td/>
+                </t>
+            </t>
+        </xpath>
+        <xpath expr="//td[span[@t-field='line.price_unit']]" position="attributes">
+            <attribute name="t-if">not dm_all_wt</attribute>
+        </xpath>
+        <xpath expr="//td[span[@t-field='line.price_unit']]/span" position="attributes">
+            <attribute name="t-if">not line.dm_by_weight</attribute>
+        </xpath>
+        <xpath expr="//td[@id='section']" position="attributes">
+            <attribute name="t-att-colspan">5 + dm_extra_cols</attribute>
+        </xpath>
+        <xpath expr="//div[@id='total']" position="after">
+            <p t-if="dm_has_wt" class="small text-muted mt-2">
+                Items priced by weight: total kg and amount are estimates. Payment is made on the actual
+                weight recorded at our goods receipt, at the rate per kg shown.
+            </p>
+        </xpath>
+    </template>
+</odoo>

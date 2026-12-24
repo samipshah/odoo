@@ -168,3 +168,64 @@ class TestCastingWeight(TransactionCase):
         self.assertEqual(po.order_line.dm_rate_per_kg, 0.0)
         with self.assertRaisesRegex(UserError, "Price / kg"):
             po.button_confirm()
+
+    def test_grn_weight_tolerance_default_20(self):
+        po = self._po(qty=10)               # 20 kg/pc -> 200 kg expected for 10 pcs
+        self.assertEqual(self.casting.dm_weight_tol_minus, 20.0)
+        self.assertEqual(self.casting.dm_weight_tol_plus, 20.0)
+        move = po.picking_ids.move_ids.filtered(lambda m: m.product_id == self.casting)
+        move.quantity = 10
+        self.assertAlmostEqual(move.dm_expected_weight, 200.0)
+        with self.assertRaisesRegex(UserError, "tolerance"):
+            self._receive(po, 10, 241.0)    # > 240 (+20%)
+        with self.assertRaisesRegex(UserError, "tolerance"):
+            self._receive(po, 10, 159.0)    # < 160 (-20%)
+        self._receive(po, 10, 240.0)        # exactly +20% is allowed
+        self.assertAlmostEqual(po.order_line.filtered("dm_by_weight").dm_received_weight, 240.0)
+
+    def test_grn_weight_tolerance_per_product(self):
+        self.casting.write({"dm_weight_tol_minus": 0.0, "dm_weight_tol_plus": 5.0})
+        po = self._po(qty=4)                # 80 kg expected
+        with self.assertRaisesRegex(UserError, "tolerance"):
+            self._receive(po, 4, 79.0)      # nothing below expected allowed
+        with self.assertRaisesRegex(UserError, "tolerance"):
+            self._receive(po, 4, 85.0)      # > 84 (+5%)
+        self._receive(po, 4, 84.0)
+
+    def test_grn_tolerance_uses_po_estimate_and_skips_without_weight(self):
+        po = self._po(qty=10)
+        line = po.order_line.filtered("dm_by_weight")
+        line.dm_est_weight = 250.0          # buyer's own estimate: 25 kg/pc
+        self._receive(po, 10, 290.0, backorder=False)   # within 250 +20% = 300
+        nowt = self.env["product.product"].create({
+            "name": "Casting without weight", "is_storable": True, "dm_priced_by_weight": True,
+            "purchase_method": "receive"})
+        self.env["product.supplierinfo"].create({
+            "partner_id": self.vendor.id, "product_tmpl_id": nowt.product_tmpl_id.id, "dm_price_per_kg": 100.0})
+        po2 = self.env["purchase.order"].create({
+            "partner_id": self.vendor.id,
+            "order_line": [Command.create({"product_id": nowt.id, "product_qty": 2})]})
+        po2.button_confirm()
+        mv = po2.picking_ids.move_ids
+        mv.write({"quantity": 2, "picked": True, "dm_weight": 999.0})
+        po2.picking_ids.button_validate()   # no expected weight -> no tolerance check
+        self.assertEqual(mv.state, "done")
+
+    def test_po_pdf_shows_weight_not_unit_price(self):
+        self.vendor_price.dm_price_per_kg = 300.0
+        po = self.env["purchase.order"].create({
+            "partner_id": self.vendor.id,
+            "order_line": [Command.create({"product_id": self.casting.id, "product_qty": 10})],
+        })
+        html = self.env["ir.actions.report"]._render_qweb_html(
+            "purchase.report_purchaseorder", po.ids)[0].decode()
+        self.assertIn("Kg / unit", html)
+        self.assertIn("Rate / kg", html)
+        self.assertNotIn("Unit Price", html)      # every line is by weight: no unit price column
+        self.assertAlmostEqual(po.order_line.dm_weight_per_unit, 20.0)
+        # mixed order keeps Unit Price for the normal item
+        po.order_line = [Command.create({"product_id": self.bolt.id, "product_qty": 5, "price_unit": 10.0})]
+        html = self.env["ir.actions.report"]._render_qweb_html(
+            "purchase.report_purchaseorder", po.ids)[0].decode()
+        self.assertIn("Unit Price", html)
+        self.assertIn("Rate / kg", html)

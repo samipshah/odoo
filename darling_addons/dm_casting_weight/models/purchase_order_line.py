@@ -21,6 +21,10 @@ class PurchaseOrderLine(models.Model):
         compute="_compute_dm_est_weight", store=True, readonly=False, precompute=True,
         help="Expected total weight for this line. Defaults to quantity x the product's weight per piece.",
     )
+    dm_weight_per_unit = fields.Float(
+        string="Kg / unit", digits="Stock Weight", compute="_compute_dm_weight_per_unit",
+        help="Estimated kg per piece: Est. kg / quantity.",
+    )
     dm_received_weight = fields.Float(
         string="Received kg", digits="Stock Weight",
         compute="_compute_dm_received_weight", store=True,
@@ -48,6 +52,11 @@ class PurchaseOrderLine(models.Model):
             self.company_id or self.env.company,
             self.order_id.date_order or fields.Date.context_today(self), round=False,
         )
+
+    @api.depends("dm_est_weight", "product_qty")
+    def _compute_dm_weight_per_unit(self):
+        for line in self:
+            line.dm_weight_per_unit = line.dm_est_weight / line.product_qty if line.dm_by_weight and line.product_qty else 0.0
 
     @api.depends("product_id", "partner_id", "product_qty", "uom_id", "dm_by_weight")
     def _compute_dm_rate_per_kg(self):

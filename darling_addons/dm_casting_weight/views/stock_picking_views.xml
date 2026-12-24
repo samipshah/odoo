@@ -10,6 +10,9 @@
             </field>
             <xpath expr="//field[@name='move_ids']/list/field[@name='quantity']" position="after">
                 <field name="dm_by_weight" column_invisible="True"/>
+                <field name="dm_expected_weight"
+                       column_invisible="not parent.dm_has_weight_lines or parent.state == 'draft'"
+                       invisible="not dm_by_weight"/>
                 <field name="dm_weight" string="Weight (kg)"
                        column_invisible="not parent.dm_has_weight_lines or parent.state == 'draft'"
                        invisible="not dm_by_weight"

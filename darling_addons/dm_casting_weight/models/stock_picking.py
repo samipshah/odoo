@@ -21,6 +21,7 @@ class StockPicking(models.Model):
                 if missing:
                     missing.picked = True  # same as Odoo does on validate, so the message lists them
                     missing._dm_raise_missing_weight()
+                moves._dm_raise_out_of_tolerance(assume_picked=True)
             else:
-                moves._dm_raise_missing_weight()
+                moves._dm_check_weights()
         return super().button_validate()
