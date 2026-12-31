@@ -131,11 +131,11 @@ class TestSizing(HttpCase):
         sizing.action_calculate()
         request = self.calls[-1][1]
         self.assertEqual(request["common_request"]["discharge_capacity"], {"value": 3000, "sunit": "kg_per_hour"})
-        self.assertEqual((sizing.valve_size, sizing.orifice_code, sizing.rated, sizing.dim_a), ("40 X 80", "H1", 3144.5, 130))
+        self.assertEqual((sizing.valve_size, sizing.orifice_code, sizing.rated, sizing.dim_a), ("40 x 80", "H1", 3144.5, 130))
         self.assertEqual(sizing.valve_model, "SVC500-H1-111O")
         self.assertFalse(sizing.is_outdated or sizing.is_too_small)
         sizing.candidate_ids[1].action_use()
-        self.assertEqual((sizing.valve_size, sizing.dim_a), ("50 X 80", 133))
+        self.assertEqual((sizing.valve_size, sizing.dim_a), ("50 x 80", 133))
         sizing.flow = 4000
         self.assertTrue(sizing.is_outdated and sizing.is_too_small)
         with self.assertRaises(UserError):
@@ -258,7 +258,7 @@ class TestSizing(HttpCase):
         sizing = self.sizing()
         with patch.dict(STEAM, selected_valve=[{**STEAM["selected_valve"][0], "valve_size": "65 X 100"}]):
             sizing.action_calculate()
-        self.assertIn("65X100", sizing.option_problem)
+        self.assertIn("65 x 100", sizing.option_problem)
         sizing.action_to_datasheet()
         sizing.action_ready()
         with self.assertRaises(UserError):

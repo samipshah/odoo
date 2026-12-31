@@ -329,7 +329,12 @@ class DmSizing(models.Model):
             if value:
                 found |= value
             else:
-                missing.append(f"{labels[role]} {names[-1].upper()}")
+                name = names[-1].upper()
+                if role == "size":
+                    name = self.valve_size
+                elif role == "class":
+                    name = " x ".join(side.replace("CLASS", "") + "#" if "CLASS" in side else side for side in name.split("X"))
+                missing.append(f"{labels[role]} {name}")
         # An option with one value, such as the box for the set pressure, needs no choice.
         found |= lines.filtered(lambda l: len(l.product_template_value_ids._only_active()) == 1).product_template_value_ids._only_active()
         return found, missing
@@ -487,7 +492,8 @@ class DmSizing(models.Model):
             "saturated_text": self._quantity_text(response.get("saturated_temperature"), TEMPERATURE),
             "sheet_overpressure": "10", "blowdown": "10",
             "candidate_ids": [Command.clear()] + [Command.create({
-                "size": valve["valve_size"], "orifice": valve["orifice"]["orifice_code"],
+                # The software writes 80 X 100 for some valves and 80x100 for others.
+                "size": " x ".join(valve["valve_size"].lower().replace("x", " ").split()), "orifice": valve["orifice"]["orifice_code"],
                 "diameter": valve["orifice"].get("orifice_dia"), "rated": (valve["orifice"].get("rated") or {}).get("value"),
                 "spring_code": dimension.get("spring_code"), "spring_range": dimension.get("spring_range"),
                 "weight": dimension.get("weight"), "dimensions": dimension,
