@@ -13,7 +13,7 @@
             </xpath>
             <field name="state" position="attributes"><attribute name="statusbar_visible">new,rfq,sizing,datasheet,quoted</attribute></field>
             <div name="button_box" position="inside">
-                <button name="action_view_sizings" type="object" class="oe_stat_button" icon="fa-calculator" invisible="not sizing_count">
+                <button name="action_view_sizings" type="object" class="oe_stat_button" icon="article" invisible="not sizing_count">
                     <field name="sizing_count" widget="statinfo" string="Sizings"/>
                 </button>
             </div>
@@ -32,7 +32,7 @@
                 <button name="action_dm_size_valve" type="object" string="Size a Valve" groups="sales_team.group_sale_salesman" invisible="state not in ('draft', 'sent') or not id"/>
             </xpath>
             <div name="button_box" position="inside">
-                <button name="action_dm_view_sizings" type="object" class="oe_stat_button" icon="fa-calculator" groups="sales_team.group_sale_salesman" invisible="not dm_sizing_count">
+                <button name="action_dm_view_sizings" type="object" class="oe_stat_button" icon="article" groups="sales_team.group_sale_salesman" invisible="not dm_sizing_count">
                     <field name="dm_sizing_count" widget="statinfo" string="Datasheets"/>
                 </button>
             </div>

@@ -63,6 +63,7 @@ class TestSizing(HttpCase):
             "attribute_line_ids": [
                 line("T Size", "always", "40 X 80", "50x80"), line("T Orifice", "always", "H1-28mm Dia", "J-32.5mm Dia"),
                 line("T Bonnet", "dynamic", "Open Bonnet", "Closed Bonnet"),
+                line("T Disc", "dynamic", "Disc SS410", "Disc SS316"), line("T Gasket", "dynamic", "CAF", "Non-Asbestos"),
                 line("T IBR", "dynamic", "IBR", "NON-IBR"), line("T Fluid", "no_variant", "Steam", "Gas"),
                 line("Set Pressure", "always", "kg/cm2G", custom=True)]})
         cls.env["dm.sizing.option"].create([
@@ -70,7 +71,9 @@ class TestSizing(HttpCase):
             for role, code, value in (
                 ("size", "40 X 80", "40 X 80"), ("size", "50 X 80", "50x80"), ("orifice", "H1", "H1-28mm Dia"), ("standard", "IBR", "IBR"),
                 ("standard", "NON-IBR", "NON-IBR"), ("fluid", "steam", "Steam"), ("fluid", "gas", "Gas"),
-                ("bonnet", "Open", "Open Bonnet"), ("bonnet", "Closed", "Closed Bonnet"))])
+                ("bonnet", "Open", "Open Bonnet"), ("bonnet", "Closed", "Closed Bonnet"),
+                ("mat_disc", "SS410", "Disc SS410"), ("mat_disc", "SS316", "Disc SS316"),
+                ("mat_gasket", "CAF", "CAF"), ("mat_gasket", "NonAsbestos", "Non-Asbestos"))])
 
     def setUp(self):
         super().setUp()
@@ -179,7 +182,7 @@ class TestSizing(HttpCase):
         line = order.order_line
         self.assertEqual(line.product_uom_qty, 2)
         self.assertEqual(
-            set(line.product_id.product_template_attribute_value_ids.mapped("name")), {"40 X 80", "H1-28mm Dia", "Open Bonnet", "IBR", "kg/cm2G"})
+            set(line.product_id.product_template_attribute_value_ids.mapped("name")), {"40 X 80", "H1-28mm Dia", "Open Bonnet", "Disc SS410", "Non-Asbestos", "IBR", "kg/cm2G"})
         self.assertEqual(line.product_no_variant_attribute_value_ids.name, "Steam")
         self.assertEqual(line.product_custom_attribute_value_ids.custom_value, "10.54")
         # One file, in the sizing software, with the number of the quotation.
@@ -208,6 +211,16 @@ class TestSizing(HttpCase):
             self.assertIn(f"Model: {sizing.valve_model}", line.name)
         self.assertNotEqual(valves["Open"], valves["Closed"])
         self.assertNotEqual(valves["Open"].image_128.content, valves["Closed"].image_128.content)
+
+    def test_materials_select_the_valve(self):
+        sizing = self.sizing()
+        sizing.action_calculate()
+        sizing.action_to_datasheet()
+        sizing.write({"mat_disc": "DMSS316", "mat_gasket": "CAF"})
+        self.assertLessEqual({"Disc SS316", "CAF"}, set(sizing.value_ids.mapped("name")))
+        # A material that the product does not have must not become another one.
+        sizing.mat_disc = "DMSS304"
+        self.assertIn("SS304", sizing.option_problem)
 
     def test_model_follows_a_change(self):
         sizing = self.ready()

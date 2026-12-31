@@ -306,6 +306,9 @@ class DmSizing(models.Model):
             "fluid": [self.fluid_kind],
             # These four decide which parts go in the valve.
             "bonnet": [self.design_bonnet], "cap": [self.design_cap], "lever": [self.design_lever], "design": [self.design_type],
+            # The sizing software writes BM, CM, DM or GM before the material.
+            **{name: [(self[name] or "")[2:]] for name in ("mat_bonnet", "mat_cap", "mat_disc", "mat_guide")},
+            "mat_gasket": [self.mat_gasket], "mat_spring": [self.mat_spring],
         }
         return {role: [clean(name) for name in names if name] for role, names in codes.items()}
 
@@ -333,7 +336,8 @@ class DmSizing(models.Model):
 
     @api.depends(
         "product_tmpl_id", "valve_size", "orifice_code", "orifice_diameter", "inlet_class", "outlet_class", "mat_body", "mat_nozzle",
-        "valve_model", "test_ibr", "standard", "fluid_kind", "design_bonnet", "design_cap", "design_lever", "design_type")
+        "valve_model", "test_ibr", "standard", "fluid_kind", "design_bonnet", "design_cap", "design_lever", "design_type",
+        "mat_bonnet", "mat_cap", "mat_disc", "mat_guide", "mat_gasket", "mat_spring")
     def _compute_value_ids(self):
         for sizing in self:
             sizing.value_ids = sizing._match_options()[0] if sizing.product_tmpl_id and sizing.orifice_code else False

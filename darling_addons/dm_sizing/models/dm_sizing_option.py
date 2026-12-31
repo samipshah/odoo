@@ -13,6 +13,8 @@ class DmSizingOption(models.Model):
         ("size", "Valve Size"), ("orifice", "Orifice"), ("class", "Class"), ("body", "Body Material"),
         ("trim", "Nozzle Material"), ("model", "Model"), ("standard", "IBR"), ("fluid", "Fluid"),
         ("bonnet", "Bonnet Type"), ("cap", "Cap Type"), ("lever", "Lever"), ("design", "Design Type"),
+        ("mat_bonnet", "Bonnet Material"), ("mat_cap", "Cap Material"), ("mat_disc", "Disc Material"),
+        ("mat_guide", "Guide Material"), ("mat_gasket", "Gasket Material"), ("mat_spring", "Spring Material"),
     ], "Option", required=True)
     code = fields.Char("Name in the Sizing Software", required=True)
     value_id = fields.Many2one("product.attribute.value", "Value in Odoo", required=True, ondelete="cascade")
