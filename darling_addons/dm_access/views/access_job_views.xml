@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="access_job_list" model="ir.ui.view">
+        <field name="name">dm.access.job.list</field>
+        <field name="model">dm.access.job</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="description"/>
+                <field name="group_ids" widget="many2many_tags"/>
+            </list>
+        </field>
+    </record>
+    <record id="action_access_job" model="ir.actions.act_window">
+        <field name="name">Odoo Jobs</field>
+        <field name="res_model">dm.access.job</field>
+        <field name="view_mode">list</field>
+    </record>
+    <menuitem id="menu_access_job" name="Odoo Jobs" parent="menu_root" action="action_access_job" sequence="20" groups="base.group_system"/>
+</odoo>

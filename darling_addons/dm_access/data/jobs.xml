@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- noupdate: a Super Admin can correct a job, and an upgrade must not undo that. -->
+    <data noupdate="1">
+        <record id="job_sales" model="dm.access.job">
+            <field name="name">Sales</field>
+            <field name="sequence">10</field>
+            <field name="description">Own RFQs, valve sizings, datasheets, quotations and orders</field>
+            <field name="group_ids" eval="[Command.link(ref('sales_team.group_sale_salesman')), Command.link(ref('base.group_partner_manager'))]"/>
+        </record>
+        <record id="job_sales_manager" model="dm.access.job">
+            <field name="name">Sales Manager</field>
+            <field name="sequence">20</field>
+            <field name="description">Documents of all sales people, sales reports and sales setup</field>
+            <field name="group_ids" eval="[Command.link(ref('sales_team.group_sale_manager')), Command.link(ref('base.group_partner_manager'))]"/>
+        </record>
+        <record id="job_purchase" model="dm.access.job">
+            <field name="name">Purchase</field>
+            <field name="sequence">30</field>
+            <field name="description">Requests for quotation, purchase orders and vendors</field>
+            <field name="group_ids" eval="[Command.link(ref('purchase.group_purchase_user')), Command.link(ref('base.group_partner_manager'))]"/>
+        </record>
+        <record id="job_purchase_manager" model="dm.access.job">
+            <field name="name">Purchase Manager</field>
+            <field name="sequence">40</field>
+            <field name="description">Purchase setup and vendor price rules</field>
+            <field name="group_ids" eval="[Command.link(ref('purchase.group_purchase_manager')), Command.link(ref('base.group_partner_manager'))]"/>
+        </record>
+        <record id="job_store" model="dm.access.job">
+            <field name="name">Store</field>
+            <field name="sequence">50</field>
+            <field name="description">Receipts, deliveries and stock counts</field>
+            <field name="group_ids" eval="[Command.link(ref('stock.group_stock_user'))]"/>
+        </record>
+        <record id="job_store_manager" model="dm.access.job">
+            <field name="name">Store Manager</field>
+            <field name="sequence">60</field>
+            <field name="description">Stock setup, reordering rules and Replenishment</field>
+            <field name="group_ids" eval="[Command.link(ref('stock.group_stock_manager'))]"/>
+        </record>
+        <record id="job_production" model="dm.access.job">
+            <field name="name">Production</field>
+            <field name="sequence">70</field>
+            <field name="description">Manufacturing orders and work orders</field>
+            <field name="group_ids" eval="[Command.link(ref('mrp.group_mrp_user')), Command.link(ref('stock.group_stock_user'))]"/>
+        </record>
+        <record id="job_production_manager" model="dm.access.job">
+            <field name="name">Production Manager</field>
+            <field name="sequence">80</field>
+            <field name="description">Parts lists, work centers and manufacturing setup</field>
+            <field name="group_ids" eval="[Command.link(ref('mrp.group_mrp_manager')), Command.link(ref('stock.group_stock_user'))]"/>
+        </record>
+        <record id="job_design" model="dm.access.job">
+            <field name="name">Design Engineer</field>
+            <field name="sequence">90</field>
+            <field name="description">Products and parts lists</field>
+            <field name="group_ids" eval="[Command.link(ref('mrp.group_mrp_manager')), Command.link(ref('stock.group_stock_user')), Command.link(ref('product.group_product_manager'))]"/>
+        </record>
+        <record id="job_quality" model="dm.access.job">
+            <field name="name">Quality</field>
+            <field name="sequence">100</field>
+            <field name="description">Quality checks on receipts and on production</field>
+            <field name="group_ids" eval="[Command.link(ref('mrp.group_mrp_user')), Command.link(ref('stock.group_stock_user'))]"/>
+        </record>
+        <record id="job_quality_manager" model="dm.access.job">
+            <field name="name">Quality Manager</field>
+            <field name="sequence">110</field>
+            <field name="description">Quality setup</field>
+            <field name="group_ids" eval="[Command.link(ref('mrp.group_mrp_user')), Command.link(ref('stock.group_stock_user'))]"/>
+        </record>
+        <record id="job_accounts" model="dm.access.job">
+            <field name="name">Accounts</field>
+            <field name="sequence">120</field>
+            <field name="description">Customer invoices, vendor bills and payments</field>
+            <field name="group_ids" eval="[Command.link(ref('account.group_account_invoice'))]"/>
+        </record>
+        <record id="job_accounts_manager" model="dm.access.job">
+            <field name="name">Accounts Manager</field>
+            <field name="sequence">130</field>
+            <field name="description">All accounting, reports and accounting setup</field>
+            <field name="group_ids" eval="[Command.link(ref('account.group_account_manager')), Command.link(ref('account.group_account_user'))]"/>
+        </record>
+        <record id="job_hr" model="dm.access.job">
+            <field name="name">HR</field>
+            <field name="sequence">140</field>
+            <field name="description">Employee records</field>
+            <field name="group_ids" eval="[Command.link(ref('hr.group_hr_user'))]"/>
+        </record>
+        <record id="job_hr_manager" model="dm.access.job">
+            <field name="name">HR Manager</field>
+            <field name="sequence">150</field>
+            <field name="description">HR setup</field>
+            <field name="group_ids" eval="[Command.link(ref('hr.group_hr_manager'))]"/>
+        </record>
+    </data>
+    <!-- Quality, Timesheets and Surveys are not on every database. -->
+    <function model="dm.access.job" name="_link_optional_groups"/>
+</odoo>

@@ -1,0 +1,6 @@
+id,name,model_id,group_id/id,operation,domain
+access_dm_export_request_own,Own export requests,dm.export.request,base.group_user,ru,"[('user_id', '=', user.id)]"
+access_dm_export_request_super,Export requests for Super Admins,dm.export.request,base.group_system,r,
+access_dm_access_job_hr,Odoo jobs for HR,dm.access.job,hr.group_hr_user,r,
+access_dm_access_job_super,Odoo jobs for Super Admins,dm.access.job,base.group_system,crud,
+access_ir_exports_read,Saved export lists for staff who ask for an export,ir.exports,base.group_user,r,
