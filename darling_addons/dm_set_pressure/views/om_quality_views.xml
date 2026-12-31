@@ -29,6 +29,11 @@
                     <field name="dm_target" class="oe_inline" readonly="state != 'todo'"/>
                     <field name="dm_unit" class="oe_inline"/>
                 </div>
+                <field name="dm_spring_tmpl_id" invisible="1"/>
+                <field name="dm_part_name" invisible="not dm_part_name"/>
+                <field name="dm_stock_spring_id" invisible="not dm_part_name"/>
+                <field name="dm_spring_id" invisible="not dm_part_name" readonly="state != 'todo'" options="{'no_create': True}" domain="[('product_tmpl_id', '=', dm_spring_tmpl_id)]"/>
+                <field name="dm_spring_problem" invisible="not dm_spring_problem or dm_spring_id"/>
             </xpath>
         </field>
     </record>

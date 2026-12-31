@@ -12,18 +12,26 @@ class DmBomTable(models.Model):
     name = fields.Char(required=True)
     source_attribute_id = fields.Many2one("product.attribute", "Attribute of the Valve", required=True)
     target_attribute_id = fields.Many2one("product.attribute", "Attribute of the Part", required=True)
+    by_pressure = fields.Boolean(
+        "Depends on the Set Pressure", help="Each line is for a range of set pressure, for example to select the spring.")
     line_ids = fields.One2many("dm.bom.table.line", "table_id", "Lines", copy=True)
     rule_ids = fields.One2many("dm.bom.part.rule", "table_id")
 
-    def _lookup(self, source_value):
-        return self.line_ids.filtered(lambda line: source_value in line.source_value_ids)[:1].target_value_id
+    def _lookup(self, source_value, pressure=0.0):
+        lines = self.line_ids.filtered(lambda line: source_value in line.source_value_ids)
+        if self.by_pressure:
+            # Without a pressure there is no answer: 0 would silently give the weakest spring.
+            lines = lines.filtered(lambda line: 0 < pressure and line.pressure_from <= pressure < line.pressure_to)
+        return lines[:1].target_value_id
 
-    @api.constrains("line_ids", "source_attribute_id", "target_attribute_id")
+    @api.constrains("line_ids", "source_attribute_id", "target_attribute_id", "by_pressure")
     def _check_lines(self):
         for table in self:
             seen = self.env["product.attribute.value"]
+            if table.by_pressure:
+                table._check_pressures()
             for line in table.line_ids:
-                if double := seen & line.source_value_ids:
+                if not table.by_pressure and (double := seen & line.source_value_ids):
                     raise ValidationError(self.env._(
                         "%(table)s: %(value)s is in two lines.", table=table.name, value=double[0].name))
                 seen |= line.source_value_ids
@@ -32,6 +40,22 @@ class DmBomTable(models.Model):
                     or line.target_value_id.attribute_id != table.target_attribute_id
                 ):
                     raise ValidationError(self.env._("%s: a value belongs to another attribute.", table.name))
+
+    def _check_pressures(self):
+        """Two springs for one pressure would make the selection depend on the order of the lines."""
+        for line in self.line_ids:
+            if line.pressure_from >= line.pressure_to:
+                raise ValidationError(self.env._(
+                    "%(table)s: the pressure range of %(value)s is wrong.",
+                    table=self.name, value=line.target_value_id.name))
+        for value in self.line_ids.source_value_ids:
+            lines = self.line_ids.filtered(lambda line: value in line.source_value_ids).sorted("pressure_from")
+            for line, following in zip(lines, lines[1:]):
+                if line.pressure_to > following.pressure_from:
+                    raise ValidationError(self.env._(
+                        "%(table)s: %(first)s and %(second)s have the same pressure for %(value)s.",
+                        table=self.name, first=line.target_value_id.name,
+                        second=following.target_value_id.name, value=value.name))
 
     def write(self, vals):
         result = super().write(vals)
@@ -52,12 +76,14 @@ class DmBomTableLine(models.Model):
         "product.attribute.value", string="When the Valve Has", required=True,
         domain="[('attribute_id', '=', source_attribute_id)]",
     )
+    pressure_from = fields.Float("From (kg/cm2)", digits=(16, 2))
+    pressure_to = fields.Float("To, Not Included (kg/cm2)", digits=(16, 2))
     target_value_id = fields.Many2one(
         "product.attribute.value", "The Part Has", required=True, ondelete="restrict",
         domain="[('attribute_id', '=', target_attribute_id)]",
     )
 
-    @api.constrains("source_value_ids", "target_value_id")
+    @api.constrains("source_value_ids", "target_value_id", "pressure_from", "pressure_to")
     def _check_table(self):
         self.table_id._check_lines()
 

@@ -10,6 +10,7 @@
                     <group>
                         <field name="source_attribute_id" options="{'no_create': True}"/>
                         <field name="target_attribute_id" options="{'no_create': True}"/>
+                        <field name="by_pressure"/>
                     </group>
                     <field name="line_ids">
                         <list editable="bottom">
@@ -17,6 +18,8 @@
                             <field name="source_attribute_id" column_invisible="1"/>
                             <field name="target_attribute_id" column_invisible="1"/>
                             <field name="source_value_ids" widget="many2many_tags" options="{'no_create': True}" context="{'show_attribute': False}"/>
+                            <field name="pressure_from" column_invisible="not parent.by_pressure"/>
+                            <field name="pressure_to" column_invisible="not parent.by_pressure"/>
                             <field name="target_value_id" options="{'no_create': True}" context="{'show_attribute': False}"/>
                         </list>
                     </field>

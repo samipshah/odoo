@@ -14,24 +14,39 @@ class DmBomCheck(models.TransientModel):
     value_ids = fields.Many2many(
         "product.template.attribute.value", string="Valve With", domain="[('id', 'in', possible_value_ids)]"
     )
-    product_id = fields.Many2one("product.product", "First Valve Found", compute="_compute_product_id")
+    pressure = fields.Float("Set Pressure (kg/cm2)", digits=(16, 2), help="Empty: the set pressure of the stock valves.")
     result = fields.Html(compute="_compute_result", sanitize=False)
 
-    @api.depends("value_ids", "bom_id")
-    def _compute_product_id(self):
-        for check in self:
-            values = check.value_ids._origin
-            domain = [("product_tmpl_id", "=", check.product_tmpl_id.id)]
-            domain += [("product_template_attribute_value_ids", "in", value.ids) for value in values]
-            check.product_id = self.env["product.product"].search(domain, limit=1) if values else False
+    def _combination(self):
+        """The selected values, and the first possible value of each other attribute.
 
-    @api.depends("product_id", "bom_id")
+        The valve itself often does not exist yet: Odoo makes it when somebody orders it.
+        """
+        self.ensure_one()
+        values = self.value_ids._origin
+        template = self.product_tmpl_id._origin
+        lines = template.valid_product_template_attribute_line_ids._without_no_variant_attributes()
+        if len(values.attribute_line_id) < len(values):
+            return self.env["product.template.attribute.value"]
+        return next(
+            (c for c in template._get_possible_combinations(necessary_values=values)),
+            self.env["product.template.attribute.value"],
+        ).filtered(lambda v: v.attribute_line_id in lines)
+
+    @api.depends("value_ids", "pressure", "bom_id")
     def _compute_result(self):
         for check in self:
-            if not check.product_id:
+            combination = check._combination() if check.value_ids else None
+            if not combination:
                 check.result = self.env._("No valve has all these values.") if check.value_ids else False
                 continue
-            found, problems = check.bom_id._dm_resolve(check.product_id)
+            found, problems = [], []
+            for part in check.bom_id._origin.dm_part_ids.filtered(lambda p: p._applies_to(combination)):
+                variant, problem = part._find_variant(combination, check.pressure)
+                if problem:
+                    problems.append(problem)
+                else:
+                    found.append((part, variant))
             rows = Markup("").join(
                 Markup("<tr><td>%s</td><td>%s</td><td class='text-end'>%s %s</td></tr>") % (
                     part.product_tmpl_id.name,
@@ -44,6 +59,6 @@ class DmBomCheck(models.TransientModel):
                 warning = Markup("<div class='alert alert-warning'><b>%s</b><ul class='mb-0'>%s</ul></div>") % (
                     self.env._("Odoo cannot select these parts"),
                     Markup("").join(Markup("<li>%s</li>") % problem for problem in problems))
-            check.result = warning + Markup(
+            check.result = Markup("<p>%s</p>") % ", ".join(combination.mapped("name")) + warning + Markup(
                 "<table class='table table-sm'><thead><tr><th>%s</th><th>%s</th><th class='text-end'>%s</th></tr></thead>"
                 "<tbody>%s</tbody></table>") % (self.env._("Part"), self.env._("Variant"), self.env._("Quantity"), rows)

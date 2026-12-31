@@ -5,7 +5,7 @@
     "category": "Supply Chain/Quality",
     "license": "LGPL-3",
     "author": "Darling Muesco",
-    "depends": ["om_quality_stock", "sale_stock"],
+    "depends": ["om_quality_stock", "sale_stock", "dm_bom_match"],
     "data": ["views/om_quality_views.xml"],
     "installable": True,
 }

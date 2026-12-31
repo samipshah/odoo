@@ -95,3 +95,55 @@ class TestSetPressure(TransactionCase):
 
     def test_spare_part_has_no_check(self):
         self.assertFalse(self.deliver("", product=self.spare).om_quality_check_ids)
+
+    def spring_valve(self):
+        """A stock valve with the spring for 10.54."""
+        attribute = self.env["product.attribute"].create({
+            "name": "T Spring", "value_ids": [Command.create({"name": v}) for v in ("G64", "G100")]})
+        spring = self.env["product.template"].create({
+            "name": "Spring", "type": "consu", "is_storable": True,
+            "attribute_line_ids": [Command.create({"attribute_id": attribute.id, "value_ids": attribute.value_ids.ids})]})
+        weak, usual = spring.product_variant_ids
+        table = self.env["dm.bom.table"].create({
+            "name": "Spring", "source_attribute_id": self.attribute.id, "target_attribute_id": attribute.id, "by_pressure": True,
+            "line_ids": [Command.create({
+                "source_value_ids": self.attribute.value_ids.ids, "target_value_id": v.id, "pressure_from": a, "pressure_to": b})
+                for v, a, b in zip(attribute.value_ids, (5.71, 9.18), (7.24, 11.42))]})
+        bom = self.env["mrp.bom"].create({
+            "product_tmpl_id": self.valve.product_tmpl_id.id, "dm_pressure": 10.54,
+            "dm_part_ids": [Command.create({"product_tmpl_id": spring.id})]})
+        bom.dm_part_ids.rule_ids.write({"mode": "table", "table_id": table.id})
+        for product in (weak, usual):
+            self.env["stock.quant"]._update_available_quantity(product, self.warehouse.lot_stock_id, 10)
+        return weak, usual
+
+    def test_usual_spring_stays(self):
+        weak, usual = self.spring_valve()
+        picking = self.deliver("10.5")
+        check = picking.om_quality_check_ids
+        self.assertEqual(check.dm_spring_id, usual)
+        self.assertIn(["Spring", "G100, no change"], check._dialog_values()["extra"])
+        self.record(check, 10.5, 10.5)
+        picking.button_validate()
+        self.assertEqual((weak.qty_available, usual.qty_available), (10, 10))
+
+    def test_other_spring_corrects_the_stock(self):
+        weak, usual = self.spring_valve()
+        picking = self.deliver("7")
+        check = picking.om_quality_check_ids
+        self.assertEqual((check.dm_stock_spring_id, check.dm_spring_id), (usual, weak))
+        self.assertIn("CHANGE to G64", dict(check._dialog_values()["extra"])["Spring"])
+        self.record(check, 7, 7)
+        picking.button_validate()
+        self.assertEqual(picking.state, "done")
+        self.assertEqual((weak.qty_available, usual.qty_available), (8, 12))
+
+    def test_assembler_selects_when_the_table_has_no_answer(self):
+        weak, usual = self.spring_valve()
+        picking = self.deliver("8", quantity=1)
+        check = picking.om_quality_check_ids
+        with self.assertRaisesRegex(UserError, "at 8 kg/cm2"):
+            self.record(check, 8)
+        check.dm_spring_id = usual
+        self.record(check, 8)
+        self.assertEqual(check.state, "passed")

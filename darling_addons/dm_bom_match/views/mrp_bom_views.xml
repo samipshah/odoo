@@ -53,6 +53,7 @@
             <xpath expr="//page[@name='components']" position="before">
                 <page string="Automatic Parts" name="dm_parts" invisible="dm_master_id or type == 'phantom' or product_id">
                     <button name="action_dm_check" type="object" string="Check One Valve" class="btn-secondary mb-2" invisible="not dm_is_master or not id"/>
+                    <group><field name="dm_pressure"/></group>
                     <field name="dm_part_ids">
                         <list decoration-warning="problem">
                             <field name="sequence" widget="handle"/>

@@ -99,7 +99,8 @@ class DmBomPart(models.Model):
 
     @api.depends(
         "rule_ids.mode", "rule_ids.value_id", "rule_ids.table_id.line_ids.source_value_ids",
-        "rule_ids.table_id.line_ids.target_value_id", "apply_value_ids",
+        "rule_ids.table_id.line_ids.target_value_id", "rule_ids.table_id.line_ids.pressure_from",
+        "rule_ids.table_id.line_ids.pressure_to", "rule_ids.table_id.by_pressure", "bom_id.dm_pressure", "apply_value_ids",
         "product_tmpl_id.attribute_line_ids.value_ids", "bom_id.product_tmpl_id.attribute_line_ids.value_ids",
     )
     def _compute_problem(self):
@@ -127,7 +128,7 @@ class DmBomPart(models.Model):
                 source = attribute if rule.mode == "same" else rule.table_id.source_attribute_id
                 missing = [
                     value.name for value in valve_values.get(source, self.env["product.attribute.value"])
-                    if rule._wanted(value) not in line.value_ids
+                    if rule._wanted(value, self.bom_id.dm_pressure) not in line.value_ids
                 ]
                 if source not in valve_values:
                     problems.append(self.env._("%s: the valve does not have this attribute", source.name or attribute.name))
@@ -136,19 +137,27 @@ class DmBomPart(models.Model):
                         "%(attribute)s: nothing for %(values)s", attribute=attribute.name, values=", ".join(missing)))
         return problems
 
-    def _applies_to(self, valve):
-        return not self.env["mrp.bom"]._skip_for_no_variant(valve, self.apply_value_ids)
+    def _applies_to(self, combination):
+        """Like a BOM line of Odoo: one of the values, for each attribute that is named."""
+        return all(
+            combination & self.apply_value_ids.filtered(lambda v: v.attribute_id == attribute)
+            for attribute in self.apply_value_ids.attribute_id
+        )
 
-    def _find_variant(self, valve):
-        """Return (part variant, problem). Exactly one of them is empty."""
+    def _find_variant(self, combination, pressure=0.0):
+        """Return (part variant, problem). Exactly one of them is empty.
+
+        ``combination`` is the values of the valve and not the valve itself, because
+        Odoo makes a valve only when somebody orders it. ``pressure`` replaces the
+        set pressure of the stock valves.
+        """
         self.ensure_one()
         none = self.env["product.product"]
         name = self.product_tmpl_id.display_name
-        valve_values = {
-            v.attribute_id: v.product_attribute_value_id for v in valve.product_template_attribute_value_ids
-        }
+        pressure = pressure or self.bom_id.dm_pressure
+        valve_values = {v.attribute_id: v.product_attribute_value_id for v in combination}
         rules = {rule.attribute_id: rule for rule in self.rule_ids}
-        combination = self.env["product.template.attribute.value"]
+        part_values = self.env["product.template.attribute.value"]
         for line in self._part_attribute_lines():
             rule = rules.get(line.attribute_id)
             wanted = self.env["product.attribute.value"]
@@ -158,25 +167,27 @@ class DmBomPart(models.Model):
             elif rule and rule.mode in ("same", "table"):
                 source = rule.attribute_id if rule.mode == "same" else rule.table_id.source_attribute_id
                 source_value = valve_values.get(source, wanted)
-                wanted = rule._wanted(source_value) if source_value else wanted
+                wanted = rule._wanted(source_value, pressure) if source_value else wanted
             value = line.product_template_value_ids.filtered(
                 lambda v: v.ptav_active and v.product_attribute_value_id == wanted
             )
             if not wanted or not value:
+                text = (wanted or source_value).name or self.env._("this valve")
+                if rule and rule.mode == "table" and rule.table_id.by_pressure:
+                    text = self.env._("%(value)s at %(pressure)s kg/cm2", value=text, pressure=f"{pressure:g}")
                 return none, self.env._(
                     "%(part)s: no %(attribute)s for %(value)s",
-                    part=name, attribute=line.attribute_id.name,
-                    value=(wanted or source_value).name or self.env._("this valve"),
+                    part=name, attribute=line.attribute_id.name, value=text,
                 )
-            combination |= value
+            part_values |= value
         template = self.product_tmpl_id
-        variant = template._get_variant_for_combination(combination)
+        variant = template._get_variant_for_combination(part_values)
         if not variant and template.has_dynamic_attributes():
-            variant = template.sudo()._create_product_variant(combination).sudo(False)
+            variant = template.sudo()._create_product_variant(part_values).sudo(False)
         if not variant or not variant.active:
             return none, self.env._(
                 "%(part)s: the variant %(values)s does not exist",
-                part=name, values=", ".join(combination.mapped("name")))
+                part=name, values=", ".join(part_values.mapped("name")))
         return variant, False
 
 
@@ -214,8 +225,8 @@ class DmBomPartRule(models.Model):
         self.part_id.bom_id._dm_forget_variant_boms()
         return result
 
-    def _wanted(self, valve_value):
-        return self.table_id._lookup(valve_value) if self.mode == "table" else valve_value
+    def _wanted(self, valve_value, pressure=0.0):
+        return self.table_id._lookup(valve_value, pressure) if self.mode == "table" else valve_value
 
     def _summary(self):
         self.ensure_one()

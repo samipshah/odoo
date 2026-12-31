@@ -20,6 +20,10 @@ class MrpBom(models.Model):
     dm_master_id = fields.Many2one(
         "mrp.bom", "Made From", readonly=True, copy=False, index="btree_not_null", ondelete="cascade"
     )
+    dm_pressure = fields.Float(
+        "Set Pressure of Stock Valves", digits=(16, 2),
+        help="In kg/cm2. A valve for stock has no customer yet, so it gets the spring for this pressure.",
+    )
     dm_problem_count = fields.Integer(compute="_compute_dm_problem_count")
 
     @api.depends("dm_part_ids")
@@ -44,14 +48,14 @@ class MrpBom(models.Model):
     # From master to the BOM of one valve
     # ------------------------------------------------------------
 
-    def _dm_resolve(self, valve):
-        """Return ([(part, variant)], [problem]) for one valve."""
+    def _dm_resolve(self, combination):
+        """Return ([(part, variant)], [problem]) for the values of one valve."""
         self.ensure_one()
         found, problems = [], []
         for part in self.dm_part_ids:
-            if not part._applies_to(valve):
+            if not part._applies_to(combination):
                 continue
-            variant, problem = part._find_variant(valve)
+            variant, problem = part._find_variant(combination)
             if problem:
                 problems.append(problem)
             else:
@@ -71,7 +75,7 @@ class MrpBom(models.Model):
         bom = master.search([("dm_master_id", "=", master.id), ("product_id", "=", valve.id)], limit=1)
         if bom:
             return bom.with_env(self.env)
-        found, problems = master._dm_resolve(valve.sudo())
+        found, problems = master._dm_resolve(valve.sudo().product_template_attribute_value_ids)
         if problems:
             if raise_problems:
                 self._dm_raise_problems(valve, problems)
@@ -140,6 +144,23 @@ class MrpBom(models.Model):
         used.with_context(**{GENERATE: True}, tracking_disable=True).write({"active": False})
         (boms - used).unlink()
 
+    @api.model
+    def _dm_pressure_parts(self, valve, pressure):
+        """The parts of ``valve`` that depend on the set pressure, such as the spring.
+
+        Return [(part, stock variant, variant for ``pressure``, problem)].
+        """
+        bom = self._bom_find(valve)[valve].sudo()
+        master = bom.dm_master_id or bom
+        combination = valve.sudo().product_template_attribute_value_ids
+        result = []
+        for part in master.dm_part_ids.filtered(lambda p: p.rule_ids.table_id.filtered("by_pressure")):
+            if part._applies_to(combination):
+                stock, _problem = part._find_variant(combination)
+                needed, problem = part._find_variant(combination, pressure)
+                result.append((part, stock, needed, problem))
+        return result
+
     # ------------------------------------------------------------
     # Standard searches
     # ------------------------------------------------------------
@@ -177,7 +198,8 @@ class MrpBom(models.Model):
 
     def write(self, vals):
         content = {name for name in vals if not name.startswith(("message_", "activity_", "dm_is_master"))}
-        if content:
+        # Odoo archives the BOM of a valve together with the valve.
+        if content - {"active"}:
             self._dm_check_not_generated()
         result = super().write(vals)
         if content:

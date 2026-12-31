@@ -152,8 +152,88 @@ class TestBomMatch(TransactionCase):
         form = Form(self.env["dm.bom.check"].with_context(default_bom_id=self.master.id))
         self.assertFalse(form.result)
         check = self.env["dm.bom.check"].create({"bom_id": self.master.id, "value_ids": self.master.possible_product_template_attribute_value_ids.filtered(lambda v: v.name in ("80x100", "WCB")).ids})
-        self.assertIn(check.product_id, self.variant(self.valve, "80x100", "WCB"))
         self.assertIn("Large", check.result)
+        self.assertNotIn("Small", check.result)
+        both = self.master.possible_product_template_attribute_value_ids.filtered(lambda v: v.name in ("40x50", "80x100"))
+        check.value_ids = both
+        self.assertIn("No valve", check.result)
+
+    def spring_master(self):
+        """A valve made on demand, with a spring that depends on size and pressure."""
+        attribute = self.env["product.attribute"].create({
+            "name": "T Spring", "create_variant": "always",
+            "value_ids": [Command.create({"name": v}) for v in ("G64", "G100", "G125")]})
+        g64, g100, g125 = attribute.value_ids
+        spring = self.env["product.template"].create({
+            "name": "Spring", "type": "consu", "is_storable": True,
+            "attribute_line_ids": [Command.create({"attribute_id": attribute.id, "value_ids": attribute.value_ids.ids})]})
+        sizes = (self.value["40x50"] + self.value["40x80"]).ids
+        table = self.env["dm.bom.table"].create({
+            "name": "Spring", "source_attribute_id": self.attribute["Size"].id,
+            "target_attribute_id": attribute.id, "by_pressure": True,
+            "line_ids": [
+                Command.create({"source_value_ids": sizes, "target_value_id": v.id, "pressure_from": a, "pressure_to": b})
+                for v, a, b in ((g64, 5.71, 7.24), (g100, 9.18, 11.42), (g125, 11.42, 14.28))]})
+        part = self.env["dm.bom.part"].create({"bom_id": self.master.id, "product_tmpl_id": spring.id})
+        part.rule_ids.write({"mode": "table", "table_id": table.id})
+        self.master.dm_pressure = 10.54
+        return table, part
+
+    def test_spring_for_stock_and_for_an_order(self):
+        table, part = self.spring_master()
+        valve = self.variant(self.valve, "40x80", "WCB", "Gas")
+        order = self.env["mrp.production"].create({"product_id": valve.id})
+        self.assertIn("G100", order.move_raw_ids.product_id.product_template_attribute_value_ids.mapped("name"))
+
+        def needed(pressure):
+            [(_part, stock, spring, problem)] = self.env["mrp.bom"]._dm_pressure_parts(valve, pressure)
+            self.assertEqual(stock.product_template_attribute_value_ids.name, "G100")
+            return spring.product_template_attribute_value_ids.name or problem
+        self.assertEqual(needed(7), "G64")
+        # The start of a range belongs to it, the end does not.
+        self.assertEqual(needed(11.42), "G125")
+        self.assertEqual(needed(11.41), "G100")
+        self.assertIn("at 8 kg/cm2", needed(8))
+        self.assertIn("80x100", part.problem)
+        self.assertNotIn("40x80", part.problem)
+
+    def test_no_pressure_no_spring(self):
+        _table, part = self.spring_master()
+        self.master.dm_pressure = 0
+        self.assertIn("40x80", part.problem)
+        with self.assertRaises(UserError):
+            self.order("40x80", "WCB", "Gas")
+
+    def test_new_pressure_makes_new_boms(self):
+        self.spring_master()
+        old = self.order("40x80", "WCB", "Gas").bom_id
+        self.master.dm_pressure = 12
+        new = self.order("40x80", "WCB", "Gas")
+        self.assertNotEqual(new.bom_id, old)
+        self.assertIn("G125", new.move_raw_ids.product_id.product_template_attribute_value_ids.mapped("name"))
+
+    def test_pressure_ranges_cannot_overlap(self):
+        table, _part = self.spring_master()
+        with self.assertRaises(ValidationError):
+            table.line_ids[0].pressure_to = 9.5
+        with self.assertRaises(ValidationError):
+            table.line_ids[0].pressure_to = 5
+
+    def test_valve_made_on_demand(self):
+        """Odoo makes the valve when somebody orders it, and then its parts."""
+        dynamic = self.env["product.attribute"].create({
+            "name": "T IBR", "create_variant": "dynamic",
+            "value_ids": [Command.create({"name": v}) for v in ("IBR", "NON-IBR")]})
+        self.valve.attribute_line_ids = [Command.create({"attribute_id": dynamic.id, "value_ids": dynamic.value_ids.ids})]
+        self.assertFalse(self.valve.product_variant_ids)
+        values = self.valve.attribute_line_ids.product_template_value_ids.filtered(
+            lambda v: v.name in ("40x80", "CF8M", "Gas", "IBR"))
+        check = self.env["dm.bom.check"].create({"bom_id": self.master.id, "value_ids": values.ids})
+        self.assertIn("Small", check.result)
+        self.assertFalse(self.valve.product_variant_ids)
+        valve = self.valve._create_product_variant(values)
+        order = self.env["mrp.production"].create({"product_id": valve.id})
+        self.assertEqual(len(order.move_raw_ids), 4)
 
     def test_normal_bom_unchanged(self):
         self.master.active = False
@@ -181,3 +261,9 @@ class TestBomMatch(TransactionCase):
         order = form.save()
         order.action_confirm()
         self.assertEqual(len(order.move_raw_ids), 4)
+
+    def test_archive_a_valve(self):
+        order = self.order("40x50", "WCB", "Gas")
+        order.product_id.action_archive()
+        self.assertFalse(order.product_id.active)
+        self.assertEqual(order.bom_id.dm_master_id, self.master)

@@ -10,7 +10,7 @@ class ReportBomStructure(models.AbstractModel):
         bom = self.env["mrp.bom"].browse(bom_id)
         if bom.dm_is_master and not searchVariant:
             variants = bom.product_tmpl_id.product_variant_ids
-            complete = next((v for v in variants[:200] if not bom.sudo()._dm_resolve(v)[1]), variants[:1])
+            complete = next((v for v in variants[:200] if not bom.sudo()._dm_resolve(v.product_template_attribute_value_ids)[1]), variants[:1])
             searchVariant = complete.id
         return super()._get_report_data(bom_id, searchQty=searchQty, searchVariant=searchVariant)
 

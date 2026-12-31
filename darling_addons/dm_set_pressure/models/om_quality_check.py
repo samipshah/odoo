@@ -4,6 +4,9 @@ import re
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+# To kg/cm2, the unit of the spring table.
+TO_KG_CM2 = {"kgcm2": 1.0, "kgcm2g": 1.0, "bar": 1.01972, "barg": 1.01972, "psi": 0.070307, "psig": 0.070307}
+
 NUMBER = re.compile(r"(?<![\w.,-])\d+(?:\.\d+)?(?![\d,])")
 
 
@@ -17,6 +20,68 @@ class OmQualityCheck(models.Model):
         help="Odoo reads it from the quotation. Type it here if Odoo cannot read it.",
     )
     dm_unit = fields.Char("Ordered Unit", readonly=True, copy=False)
+
+    dm_part_name = fields.Char("Part to Fit", compute="_compute_dm_spring", store=True)
+    dm_stock_spring_id = fields.Many2one(
+        "product.product", "In the Stock Valve", compute="_compute_dm_spring", store=True,
+        help="A valve for stock is made before the order, with the part for the usual set pressure.")
+    dm_spring_id = fields.Many2one(
+        "product.product", "For This Order", compute="_compute_dm_spring", store=True, readonly=False,
+        help="Odoo selects it for the ordered set pressure. Change it if you fit another one.")
+    dm_spring_problem = fields.Char(compute="_compute_dm_spring", store=True)
+    dm_spring_tmpl_id = fields.Many2one(related="dm_stock_spring_id.product_tmpl_id")
+    dm_change_spring = fields.Boolean(compute="_compute_dm_change_spring")
+    dm_spring_moved = fields.Boolean(readonly=True, copy=False)
+
+    @api.depends("dm_target", "dm_unit", "product_id")
+    def _compute_dm_spring(self):
+        for check in self:
+            values = {"dm_part_name": False, "dm_stock_spring_id": False, "dm_spring_id": False, "dm_spring_problem": False}
+            factor = TO_KG_CM2.get(re.sub(r"[^a-z0-9]", "", (check.dm_unit or "").lower()))
+            if check.point_id.dm_attribute_id and check.dm_target > 0 and check.product_id:
+                parts = self.env["mrp.bom"]._dm_pressure_parts(check.product_id, check.dm_target * (factor or 0))
+                for part, stock, needed, problem in parts[:1]:
+                    if not factor:
+                        needed, problem = needed.browse(), self.env._("Odoo does not know the unit %s", check.dm_unit or "-")
+                    values = {
+                        "dm_part_name": part.product_tmpl_id.name,
+                        "dm_stock_spring_id": stock.id,
+                        "dm_spring_id": needed.id,
+                        "dm_spring_problem": problem,
+                    }
+            check.update(values)
+
+    @api.depends("dm_spring_id", "dm_stock_spring_id")
+    def _compute_dm_change_spring(self):
+        for check in self:
+            check.dm_change_spring = bool(check.dm_spring_id) and check.dm_spring_id != check.dm_stock_spring_id
+
+    @staticmethod
+    def _dm_spring_name(product):
+        return ", ".join(product.product_template_attribute_value_ids.mapped("name")) or product.display_name
+
+    def _dm_move_springs(self):
+        """The assembler changed the spring of a stock valve: correct the stock of both springs."""
+        for check in self.sudo():
+            if check.dm_spring_moved or not check.dm_change_spring or check.state != "passed":
+                continue
+            move, quantity = check.move_id, check._dm_quantity()
+            stock = check.picking_id.picking_type_id.warehouse_id.lot_stock_id or move.location_id
+            production = check.dm_spring_id.with_company(check.company_id).property_stock_production
+            changes = [(check.dm_spring_id, stock, production)]
+            if check.dm_stock_spring_id:
+                changes.append((check.dm_stock_spring_id, production, stock))
+            moves = self.env["stock.move"].sudo().create([{
+                "product_id": product.id, "product_uom_qty": quantity, "uom_id": product.uom_id.id,
+                "location_id": source.id, "location_dest_id": destination.id, "company_id": check.company_id.id,
+                "origin": check.picking_id.name, "reference": self.env._("%s: change of spring", check.picking_id.name),
+            } for product, source, destination in changes])
+            moves._action_confirm(merge=False)
+            for new in moves:
+                new.quantity = quantity
+            moves.picked = True
+            moves._action_done()
+            check.dm_spring_moved = True
 
     @api.model
     def _dm_read_target(self, text, unit):
@@ -97,6 +162,9 @@ class OmQualityCheck(models.Model):
             raise UserError(self.env._(
                 "%(attribute)s in the quotation is not clear: \"%(text)s\". Click Open the Check and type the Ordered Value.",
                 attribute=self.point_id.dm_attribute_id.name, text=self.dm_ordered_text or self.env._("empty")))
+        if self.dm_part_name and not self.dm_spring_id:
+            raise UserError(self.env._(
+                "%(problem)s. Click Open the Check and select the part in For This Order.", problem=self.dm_spring_problem))
         return super()._evaluate_lines(raise_missing=raise_missing)
 
     @api.model
@@ -107,6 +175,17 @@ class OmQualityCheck(models.Model):
     def _dialog_values(self):
         values = super()._dialog_values()
         if self.dm_attribute_id:
+            if self.dm_part_name:
+                if not self.dm_spring_id:
+                    text = self.dm_spring_problem
+                elif self.dm_change_spring:
+                    text = self.env._(
+                        "CHANGE to %(new)s (the stock valve has %(old)s)",
+                        new=self._dm_spring_name(self.dm_spring_id),
+                        old=self._dm_spring_name(self.dm_stock_spring_id) if self.dm_stock_spring_id else "-")
+                else:
+                    text = self.env._("%s, no change", self._dm_spring_name(self.dm_spring_id))
+                values["extra"].append([self.dm_part_name, text])
             for value in self.move_id.sale_line_id.sudo().product_custom_attribute_value_ids:
                 text = (value.custom_value or "").strip()
                 attribute = value.custom_product_template_attribute_value_id.attribute_id
