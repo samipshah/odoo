@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_om_quality_point_form" model="ir.ui.view">
+        <field name="name">om.quality.point.form.dm.set.pressure</field>
+        <field name="model">om.quality.point</field>
+        <field name="inherit_id" ref="om_quality.view_om_quality_point_form"/>
+        <field name="arch" type="xml">
+            <field name="norm_min" position="before">
+                <field name="dm_attribute_id" options="{'no_create': True}" placeholder="A fixed target" invisible="point_type != 'picking'"/>
+                <field name="dm_tolerance" invisible="not dm_attribute_id"/>
+            </field>
+            <field name="norm_min" position="attributes"><attribute name="invisible">dm_attribute_id</attribute></field>
+            <field name="norm_target" position="attributes"><attribute name="invisible">dm_attribute_id</attribute></field>
+            <field name="norm_max" position="attributes"><attribute name="invisible">dm_attribute_id</attribute></field>
+            <xpath expr="//page[@name='test']//field[@name='uom_id']" position="attributes"><attribute name="invisible">dm_attribute_id</attribute></xpath>
+            <field name="samples" position="attributes"><attribute name="invisible">dm_attribute_id</attribute></field>
+        </field>
+    </record>
+    <record id="view_om_quality_check_form" model="ir.ui.view">
+        <field name="name">om.quality.check.form.dm.set.pressure</field>
+        <field name="model">om.quality.check</field>
+        <field name="inherit_id" ref="om_quality.view_om_quality_check_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='main']/field[@name='product_id']" position="after">
+                <field name="dm_attribute_id" invisible="1"/>
+                <field name="dm_ordered_text" invisible="not dm_attribute_id"/>
+                <label for="dm_target" invisible="not dm_attribute_id"/>
+                <div class="o_row" invisible="not dm_attribute_id">
+                    <field name="dm_target" class="oe_inline" readonly="state != 'todo'"/>
+                    <field name="dm_unit" class="oe_inline"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>
