@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 from odoo.exceptions import AccessDenied, AccessError, UserError, ValidationError
 from odoo.fields import Command
@@ -99,6 +100,27 @@ class TestAccess(HttpCase):
         self.assertEqual((record.state, record.row_count), ("direct", 1))
         message = self.env["mail.message"].search([("partner_ids", "in", other.partner_id.ids)], limit=1)
         self.assertIn("1 rows", message.body)
+
+    def test_accounting_reports_without_approval(self):
+        right = self.env.ref("dm_access.group_accounting_reports")
+        with self.assertRaises(AccessError):
+            self.admin.with_user(self.admin).sudo().group_ids += right
+        if "om.report.export" not in self.env:
+            self.skipTest("The accounting reports are not installed")
+        answer = (b"Report", "report.pdf", "application/pdf")
+        with patch.object(type(self.env["om.report.export"]), "_om_render_file", lambda *args: answer):
+            path = "/om_report_engine/export"
+            self.assertNotEqual(self.export(self.admin, "{}", path).content, b"Report")
+            self.admin.group_ids += right
+            self.assertEqual(self.export(self.admin, "{}", path).content, b"Report")
+        record = self.env["dm.export.request"].search([("user_id", "=", self.admin.id)])
+        self.assertEqual((record.state, len(record)), ("direct", 1))
+        # The right is for the reports only, and it stays when a Super Admin becomes an Admin.
+        self.assertNotIn("Secret", self.export(self.admin).text)
+        self.boss.group_ids += right
+        with Form(self.boss, "base.view_users_form") as form:
+            form.role = "dm_admin"
+        self.assertTrue(self.boss.has_group("dm_access.group_accounting_reports"))
 
     def test_no_scripts_below_super_admin(self):
         for user, works in ((self.boss, True), (self.admin, False), (self.sales, False)):

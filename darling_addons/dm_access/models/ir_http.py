@@ -3,8 +3,9 @@ from odoo.exceptions import AccessError
 from odoo.http import request
 
 # Every address that gives a file with a list of records. Odoo checks the export right on the first two only.
+REPORTS = "/om_report_engine/export"
 EXPORTS = (
-    "/web/export/xlsx", "/web/export/csv", "/web/pivot/export_xlsx", "/product/export/pricelist", "/om_report_engine/export")
+    "/web/export/xlsx", "/web/export/csv", "/web/pivot/export_xlsx", "/product/export/pricelist", REPORTS)
 
 
 class IrHttp(models.AbstractModel):
@@ -25,7 +26,10 @@ class IrHttp(models.AbstractModel):
             if key not in ("token", "csrf_token"):
                 params[key] = value
         approval = Request
-        if not request.env.user.has_group("base.group_allow_export"):
+        user = request.env.user
+        free = user.has_group("base.group_allow_export") or (
+            path == REPORTS and user.has_group("dm_access.group_accounting_reports"))
+        if not free:
             approval = Request._find_approval(path, params)
             if not approval:
                 raise AccessError(request.env._("A Super Admin must approve this export. Click Export and send a request."))

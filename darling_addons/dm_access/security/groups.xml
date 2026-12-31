@@ -20,4 +20,16 @@
             Command.link(ref('project.group_project_manager')),
             Command.link(ref('hr.group_hr_manager'))]"/>
     </record>
+
+    <!-- For the person who files the returns. It is a right on the user and not a part of the Admin role,
+         so that the next Admin does not get it without a decision. Lists still need an approval. -->
+    <record id="privilege_accounting_reports" model="res.groups.privilege">
+        <field name="name">Accounting Reports</field>
+        <field name="category_id" ref="base.module_category_master_data"/>
+    </record>
+    <record id="group_accounting_reports" model="res.groups">
+        <field name="name">Export Without Approval</field>
+        <field name="privilege_id" ref="privilege_accounting_reports"/>
+        <field name="comment">GST and other accounting reports as a file. Odoo records each one.</field>
+    </record>
 </odoo>

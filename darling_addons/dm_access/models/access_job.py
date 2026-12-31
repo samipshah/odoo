@@ -29,7 +29,8 @@ class DmAccessJob(models.Model):
     @api.model
     def _reserved_groups(self):
         """Rights that only a Super Admin can give."""
-        ids = [self.env.ref(name).id for name in (*SYSTEM_GROUPS, "base.group_allow_export", "dm_access.group_admin")]
+        ids = [self.env.ref(name).id for name in (*SYSTEM_GROUPS, "base.group_allow_export", "dm_access.group_admin",
+                                              "dm_access.group_accounting_reports")]
         return self.env["res.groups"].sudo().browse(ids)
 
     @api.constrains("group_ids")

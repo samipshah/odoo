@@ -22,7 +22,12 @@ export const exportRequestService = {
     start(env, { action, orm, dialog }) {
         download._download = async (options) => {
             const url = (options.url || "").replace(/\/$/, "");
-            if (!EXPORTS.includes(url) || (await user.hasGroup("base.group_allow_export"))) {
+            const free =
+                !EXPORTS.includes(url) ||
+                (await user.hasGroup("base.group_allow_export")) ||
+                (url === "/om_report_engine/export" &&
+                    (await user.hasGroup("dm_access.group_accounting_reports")));
+            if (free) {
                 return originalDownload(options);
             }
             const data = {};

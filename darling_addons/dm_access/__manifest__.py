@@ -1,7 +1,7 @@
 {
     "name": "Darling Muesco: Roles and Export Control",
     "summary": "Super Admin and Admin roles, jobs for employees, and an approval for every export.",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.1.0",
     "category": "Administration",
     "license": "LGPL-3",
     "author": "Darling Muesco",

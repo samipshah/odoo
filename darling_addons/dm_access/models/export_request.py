@@ -85,7 +85,12 @@ class DmExportRequest(models.Model):
             return {**values, "name": self.env._("Pivot table: %s", data.get("title") or ""), "row_count": len(data.get("rows") or [])}
         if path.startswith("/product/"):
             return {**values, "name": self.env._("Price list"), "is_sensitive": True}
-        return {**values, "name": self.env._("Accounting report"), "columns": str(data.get("report_name") or data.get("name") or "")}
+        options = data.get("options") or {}
+        period = " - ".join(str(options[key]) for key in ("date_from", "date_to") if options.get(key))
+        title = self.env["ir.model"].sudo()._get(data.get("model") or "").name
+        return {
+            **values, "name": self.env._("Report: %s", title or self.env._("Accounting")),
+            "columns": ", ".join(text for text in (period, data.get("format")) if text)}
 
     # ------------------------------------------------------------
     # The person asks
@@ -177,8 +182,9 @@ class DmExportRequest(models.Model):
     def _log_direct(self, path, params):
         record = self.sudo().create({
             **self._describe(path, params), "user_id": self.env.uid, "state": "direct", "downloaded_at": fields.Datetime.now()})
+        # A report that is free is on the list, and it is no news for the others.
         others = self._super_admins() - self.env.user
-        if others:
+        if others and self.env.user.has_group("base.group_allow_export"):
             record.message_notify(
                 partner_ids=others.partner_id.ids, subject=self.env._("Export: %s", record.name),
                 body=Markup("<p>%s</p>") % self.env._(
