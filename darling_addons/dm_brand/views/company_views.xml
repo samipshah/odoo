@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_company_form" model="ir.ui.view">
+        <field name="name">res.company.form.dm.brand</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <field name="website" position="after">
+                <field name="dm_catalog_url" widget="url"/>
+                <field name="dm_products_url" widget="url"/>
+                <field name="dm_powered_by"/>
+                <field name="dm_powered_by_url" widget="url"/>
+            </field>
+        </field>
+    </record>
+</odoo>

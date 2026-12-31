@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="quotation_links">
+        <t t-if="brand.dm_catalog_url or brand.dm_products_url">
+            <strong>See also: </strong>
+            <a t-if="brand.dm_catalog_url" t-att-href="brand.dm_catalog_url" target="_blank">Catalogs</a>
+            <t t-if="brand.dm_catalog_url and brand.dm_products_url"> | </t>
+            <a t-if="brand.dm_products_url" t-att-href="brand.dm_products_url" target="_blank">Products</a>
+        </t>
+    </template>
+    <template id="report_quotation" inherit_id="sale.report_saleorder_document">
+        <xpath expr="//p[@id='fiscal_position_remark']" position="after">
+            <p name="dm_links" class="mt-3"><t t-call="dm_brand.quotation_links" brand="doc.company_id"/></p>
+        </xpath>
+    </template>
+    <template id="portal_quotation" inherit_id="sale.sale_order_portal_content">
+        <xpath expr="//section[@id='customer_info']" position="after">
+            <section id="dm_links" class="p-3 p-lg-4 mt-4 rounded-3 border"><t t-call="dm_brand.quotation_links" brand="sale_order.company_id.sudo()"/></section>
+        </xpath>
+    </template>
+</odoo>
