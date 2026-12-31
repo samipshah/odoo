@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="dm_sales_email_view_form" model="ir.ui.view">
+        <field name="name">dm.sales.email.form.sizing</field>
+        <field name="model">dm.sales.email</field>
+        <field name="inherit_id" ref="dm_sales_inbox.dm_sales_email_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='action_create_quotation'][1]" position="before">
+                <button name="action_size_valve" type="object" string="Size a Valve" class="btn-primary" invisible="state in ('new', 'dismissed')"/>
+            </xpath>
+            <xpath expr="//header/button[@name='action_create_quotation'][1]" position="attributes">
+                <attribute name="class">btn-secondary</attribute>
+            </xpath>
+            <field name="state" position="attributes"><attribute name="statusbar_visible">new,rfq,sizing,datasheet,quoted</attribute></field>
+            <div name="button_box" position="inside">
+                <button name="action_view_sizings" type="object" class="oe_stat_button" icon="fa-calculator" invisible="not sizing_count">
+                    <field name="sizing_count" widget="statinfo" string="Sizings"/>
+                </button>
+            </div>
+        </field>
+    </record>
+    <record id="view_order_form" model="ir.ui.view">
+        <field name="name">sale.order.form.sizing</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_dm_size_valve" type="object" string="Size a Valve" groups="sales_team.group_sale_salesman" invisible="state not in ('draft', 'sent') or not id"/>
+            </xpath>
+            <div name="button_box" position="inside">
+                <button name="action_dm_view_sizings" type="object" class="oe_stat_button" icon="fa-calculator" groups="sales_team.group_sale_salesman" invisible="not dm_sizing_count">
+                    <field name="dm_sizing_count" widget="statinfo" string="Datasheets"/>
+                </button>
+            </div>
+        </field>
+    </record>
+    <record id="product_template_view_form" model="ir.ui.view">
+        <field name="name">product.template.form.sizing</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_only_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Sizing" name="dm_sizing" groups="sales_team.group_sale_manager">
+                    <group><field name="dm_sizing_type"/></group>
+                    <field name="dm_sizing_option_ids" invisible="not dm_sizing_type">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="role"/><field name="code"/>
+                            <field name="value_id" options="{'no_create': True}"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+    <record id="dm_bom_table_view_form" model="ir.ui.view">
+        <field name="name">dm.bom.table.form.sizing</field>
+        <field name="model">dm.bom.table</field>
+        <field name="inherit_id" ref="dm_bom_match.dm_bom_table_view_form"/>
+        <field name="arch" type="xml">
+            <field name="by_pressure" position="after"><field name="from_sizing" invisible="not by_pressure"/></field>
+            <field name="line_ids" position="attributes"><attribute name="invisible">from_sizing</attribute></field>
+        </field>
+    </record>
+</odoo>

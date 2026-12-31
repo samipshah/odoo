@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="dm_sizing_view_form" model="ir.ui.view">
+        <field name="name">dm.sizing.form</field>
+        <field name="model">dm.sizing</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_calculate" type="object" string="Calculate" class="btn-primary" invisible="state != 'sizing' or (response and not is_outdated)"/>
+                    <button name="action_to_datasheet" type="object" string="Go to Datasheet" class="btn-primary" invisible="state != 'sizing' or not response or is_outdated"/>
+                    <button name="action_ready" type="object" string="Datasheet Is Ready" class="btn-primary" invisible="state != 'datasheet'"/>
+                    <button name="action_quote" type="object" string="Create Quotation" class="btn-primary" invisible="state != 'ready' or order_id"/>
+                    <button name="action_quote" type="object" string="Add to Quotation" class="btn-primary" invisible="state != 'ready' or not order_id"/>
+                    <button name="action_preview" type="object" string="View Datasheet" invisible="state == 'sizing'"/>
+                    <button name="action_back_to_sizing" type="object" string="Back to Sizing" invisible="state != 'datasheet'"/>
+                    <button name="action_change" type="object" string="Change" invisible="state not in ('ready', 'quoted')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="sizing,datasheet,ready,quoted"/>
+                </header>
+                <sheet>
+                    <field name="response" invisible="1"/>
+                    <field name="is_outdated" invisible="1"/>
+                    <field name="is_too_small" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="partner_id" readonly="state == 'quoted'"/>
+                            <field name="rfq_id" readonly="1" invisible="not rfq_id"/>
+                            <field name="order_id" readonly="1" invisible="not order_id"/>
+                            <field name="user_id" readonly="state == 'quoted'"/>
+                        </group>
+                        <group>
+                            <field name="tag_number" readonly="state == 'quoted'"/>
+                            <field name="item_number" readonly="state == 'quoted'"/>
+                            <field name="quantity" readonly="state == 'quoted'"/>
+                            <field name="calculation_date" readonly="state == 'quoted'"/>
+                            <field name="revision" invisible="not revision"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-warning" role="alert" invisible="not is_outdated">You changed a value after the calculation. Click Calculate.</div>
+                    <div class="alert alert-danger" role="alert" invisible="not is_too_small">The rated capacity is less than the required capacity.</div>
+                    <notebook>
+                        <page string="Sizing" name="sizing">
+                            <group>
+                                <group string="Service">
+                                    <field name="fluid_kind" widget="radio" options="{'horizontal': true}" readonly="state != 'sizing'"/>
+                                    <field name="valve_type" invisible="fluid_kind == 'steam'" readonly="state != 'sizing'"/>
+                                    <field name="standard" invisible="fluid_kind != 'steam'" readonly="state != 'sizing'"/>
+                                    <field name="steam_type" invisible="fluid_kind != 'steam'" readonly="state != 'sizing'"/>
+                                    <field name="equation" invisible="fluid_kind == 'steam'" readonly="state != 'sizing'"/>
+                                    <field name="gas_name" invisible="fluid_kind != 'gas'" required="fluid_kind == 'gas'" readonly="state != 'sizing'"/>
+                                    <field name="liquid_name" invisible="fluid_kind != 'liquid'" required="fluid_kind == 'liquid'" readonly="state != 'sizing'"/>
+                                    <field name="molecular_weight" invisible="fluid_kind != 'gas'" readonly="state != 'sizing'"/>
+                                    <field name="specific_gravity" invisible="fluid_kind == 'steam'" readonly="state != 'sizing'"/>
+                                    <field name="gas_constant" invisible="fluid_kind != 'gas'" readonly="state != 'sizing'"/>
+                                    <field name="heat_ratio" invisible="fluid_kind != 'gas'" readonly="state != 'sizing'"/>
+                                    <field name="viscosity" invisible="fluid_kind != 'liquid' or equation != 'LEQAPI'" readonly="state != 'sizing'"/>
+                                    <field name="discharge_coefficient" invisible="fluid_kind != 'liquid'" readonly="state != 'sizing'"/>
+                                    <field name="rupture_disc" invisible="fluid_kind == 'steam'" readonly="state != 'sizing'"/>
+                                    <field name="screwed_ends" invisible="valve_type != 'TRV' or fluid_kind == 'steam'" readonly="state != 'sizing'"/>
+                                </group>
+                                <group string="Conditions">
+                                    <label for="flow" invisible="without_flow"/>
+                                    <div class="o_row" invisible="without_flow">
+                                        <field name="flow" class="oe_inline" readonly="state != 'sizing'"/>
+                                        <field name="flow_steam_unit" class="oe_inline" nolabel="1" invisible="fluid_kind != 'steam'" readonly="state != 'sizing'"/>
+                                        <field name="flow_gas_unit" class="oe_inline" nolabel="1" invisible="fluid_kind != 'gas'" readonly="state != 'sizing'"/>
+                                        <field name="flow_liquid_unit" class="oe_inline" nolabel="1" invisible="fluid_kind != 'liquid'" readonly="state != 'sizing'"/>
+                                    </div>
+                                    <label for="pressure"/>
+                                    <div class="o_row">
+                                        <field name="pressure" class="oe_inline" readonly="state != 'sizing'"/>
+                                        <field name="pressure_unit" class="oe_inline" nolabel="1" readonly="state != 'sizing'"/>
+                                    </div>
+                                    <field name="pressure_kg" invisible="pressure_unit == 'kg_per_cm2'"/>
+                                    <field name="back_pressure" string="Back Pressure (same unit)" invisible="fluid_kind == 'steam'" readonly="state != 'sizing'"/>
+                                    <label for="temperature" invisible="fluid_kind == 'steam' and steam_type == 'Saturated'"/>
+                                    <div class="o_row" invisible="fluid_kind == 'steam' and steam_type == 'Saturated'">
+                                        <field name="temperature" class="oe_inline" readonly="state != 'sizing'"/>
+                                        <field name="temperature_unit" class="oe_inline" nolabel="1" readonly="state != 'sizing'"/>
+                                    </div>
+                                    <field name="over_pressure" required="1" readonly="state != 'sizing'"/>
+                                    <field name="body" readonly="state != 'sizing'"/>
+                                    <field name="orifice_wanted" placeholder="The software selects it" required="without_flow" readonly="state != 'sizing'"/>
+                                    <field name="without_flow" readonly="state != 'sizing'"/>
+                                </group>
+                            </group>
+                            <group string="Result" invisible="not response or is_outdated">
+                                <group>
+                                    <field name="valve_size" readonly="1"/>
+                                    <label for="orifice_code"/>
+                                    <div class="o_row"><field name="orifice_code" class="oe_inline"/><field name="orifice_diameter" class="oe_inline"/><span>mm</span></div>
+                                    <field name="rated_text"/>
+                                    <field name="spring_code" readonly="1"/>
+                                </group>
+                                <group>
+                                    <field name="needed_area" invisible="without_flow"/>
+                                    <field name="needed_diameter" invisible="without_flow"/>
+                                    <field name="limit_text"/>
+                                    <field name="saturated_text" invisible="not saturated_text"/>
+                                </group>
+                            </group>
+                            <field name="candidate_ids" invisible="not response or is_outdated" readonly="1">
+                                <list create="0" delete="0" no_open="1" decoration-bf="is_used">
+                                    <field name="is_used" widget="boolean"/>
+                                    <field name="size"/><field name="orifice"/><field name="diameter"/><field name="rated"/>
+                                    <field name="spring_code"/><field name="spring_range"/><field name="weight"/>
+                                    <button name="action_use" type="object" string="Use This Valve" class="btn-link" invisible="is_used or parent.state in ('ready', 'quoted')"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Datasheet" name="datasheet" invisible="state == 'sizing'">
+                            <group>
+                                <group string="Valve Design">
+                                    <field name="design_valve" readonly="state != 'datasheet'"/>
+                                    <field name="design_type" readonly="state != 'datasheet'"/>
+                                    <field name="design_nozzle" readonly="state != 'datasheet'"/>
+                                    <field name="design_seat" readonly="state != 'datasheet'"/>
+                                    <field name="design_tightness" readonly="state != 'datasheet'"/>
+                                    <field name="design_bonnet" readonly="state != 'datasheet'"/>
+                                    <field name="design_cap" readonly="state != 'datasheet'"/>
+                                    <field name="design_lever" readonly="state != 'datasheet'"/>
+                                </group>
+                                <group string="Materials">
+                                    <field name="mat_body" readonly="state != 'datasheet'"/>
+                                    <field name="mat_bonnet" readonly="state != 'datasheet'"/>
+                                    <field name="mat_cap" readonly="state != 'datasheet'"/>
+                                    <field name="mat_spring" readonly="state != 'datasheet'"/>
+                                    <field name="mat_gasket" readonly="state != 'datasheet'"/>
+                                    <field name="mat_nozzle" readonly="state != 'datasheet'"/>
+                                    <field name="mat_disc" readonly="state != 'datasheet'"/>
+                                    <field name="mat_guide" readonly="state != 'datasheet'"/>
+                                    <field name="mat_bellows" invisible="fluid_kind != 'liquid'" readonly="state != 'datasheet'"/>
+                                </group>
+                                <group string="Connections">
+                                    <field name="inlet_class" readonly="state != 'datasheet'"/>
+                                    <field name="inlet_face" readonly="state != 'datasheet'"/>
+                                    <field name="outlet_class" readonly="state != 'datasheet'"/>
+                                    <field name="outlet_face" readonly="state != 'datasheet'"/>
+                                    <field name="sheet_overpressure" readonly="state != 'datasheet'"/>
+                                    <field name="blowdown" readonly="state != 'datasheet'"/>
+                                    <field name="valve_model" readonly="state != 'datasheet'"/>
+                                </group>
+                                <group string="Tests and Accessories">
+                                    <field name="test_hydro" readonly="state != 'datasheet'"/>
+                                    <field name="test_seat" readonly="state != 'datasheet'"/>
+                                    <field name="test_pop" readonly="state != 'datasheet'"/>
+                                    <field name="test_ibr" readonly="state != 'datasheet'"/>
+                                    <field name="test_en10204" readonly="state != 'datasheet'"/>
+                                    <field name="acc_stellited" readonly="state != 'datasheet'"/>
+                                    <field name="acc_packed_lever" readonly="state != 'datasheet'"/>
+                                    <field name="acc_gag" readonly="state != 'datasheet'"/>
+                                    <field name="acc_flanges" readonly="state != 'datasheet'"/>
+                                </group>
+                                <group string="Dimensions">
+                                    <field name="dim_a" readonly="state != 'datasheet'"/>
+                                    <field name="dim_b" readonly="state != 'datasheet'"/>
+                                    <field name="dim_c" readonly="state != 'datasheet'"/>
+                                    <field name="dim_d" readonly="state != 'datasheet'"/>
+                                    <field name="dim_e" readonly="state != 'datasheet'"/>
+                                    <field name="dim_n" readonly="state != 'datasheet'"/>
+                                    <field name="weight" readonly="state != 'datasheet'"/>
+                                </group>
+                                <group string="Notes">
+                                    <field name="notes" nolabel="1" colspan="2" readonly="state != 'datasheet'"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Valve for the Quotation" name="valve" invisible="state == 'sizing'">
+                            <div class="alert alert-warning" role="alert" invisible="not option_problem"><field name="option_problem" readonly="1"/></div>
+                            <group>
+                                <field name="product_tmpl_id" options="{'no_create': True}" readonly="state == 'quoted'"/>
+                                <field name="value_ids" widget="many2many_tags" options="{'no_create': True}" readonly="state == 'quoted'"/>
+                            </group>
+                        </page>
+                        <page string="RFQ Email" name="rfq" invisible="not rfq_id"><field name="rfq_body" readonly="1"/></page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="dm_sizing_view_list" model="ir.ui.view">
+        <field name="name">dm.sizing.list</field>
+        <field name="model">dm.sizing</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="tag_number"/>
+                <field name="fluid_kind"/>
+                <field name="pressure_kg"/>
+                <field name="valve_size"/>
+                <field name="orifice_code"/>
+                <field name="valve_model" optional="show"/>
+                <field name="quantity"/>
+                <field name="order_id"/>
+                <field name="user_id" widget="many2one_avatar_user" optional="show"/>
+                <field name="state" widget="badge" decoration-info="state == 'sizing'" decoration-warning="state in ('datasheet', 'ready')" decoration-success="state == 'quoted'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="dm_sizing_view_search" model="ir.ui.view">
+        <field name="name">dm.sizing.search</field>
+        <field name="model">dm.sizing</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" string="Sizing" filter_domain="['|', '|', ('name', 'ilike', self), ('tag_number', 'ilike', self), ('valve_model', 'ilike', self)]"/>
+                <field name="partner_id"/>
+                <field name="order_id"/>
+                <filter name="mine" string="My Sizings" domain="[('user_id', '=', uid)]"/>
+                <filter name="open" string="Not on a Quotation" domain="[('state', '!=', 'quoted')]"/>
+                <group><filter name="by_state" string="Status" context="{'group_by': 'state'}"/></group>
+            </search>
+        </field>
+    </record>
+
+    <record id="dm_sizing_action" model="ir.actions.act_window">
+        <field name="name">Sizing and Datasheets</field>
+        <field name="res_model">dm.sizing</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Size a valve</p><p>Open an RFQ in the Sales Inbox and click Size a Valve. Or click New here.</p></field>
+    </record>
+    <menuitem id="dm_sizing_menu" name="Sizing and Datasheets" parent="sale.sale_order_menu" action="dm_sizing_action" groups="sales_team.group_sale_salesman" sequence="14"/>
+</odoo>

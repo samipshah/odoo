@@ -1,0 +1,5 @@
+id,name,model_id,group_id/id,operation,domain
+access_dm_sizing_user,Sizings for sales users,dm.sizing,sales_team.group_sale_salesman,crud,
+access_dm_sizing_valve_user,Possible valves for sales users,dm.sizing.valve,sales_team.group_sale_salesman,crud,
+access_dm_sizing_option_user,Option names for sales users,dm.sizing.option,sales_team.group_sale_salesman,r,
+access_dm_sizing_option_manager,Option names for sales managers,dm.sizing.option,sales_team.group_sale_manager,crud,

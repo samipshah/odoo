@@ -170,7 +170,7 @@ class DmSalesEmail(models.Model):
         }
 
     def action_dismiss(self):
-        if any(rfq.state in ("rfq", "quoted") for rfq in self):
+        if any(rfq.state not in ("new", "dismissed") for rfq in self):
             raise UserError(self.env._("An engineer already took one of these. Put it back first."))
         self.write({"state": "dismissed"})
 
@@ -181,7 +181,7 @@ class DmSalesEmail(models.Model):
 
     def action_create_quotation(self):
         self.ensure_one()
-        if self.state not in ("rfq", "quoted"):
+        if self.state in ("new", "dismissed"):
             raise UserError(self.env._("Take this RFQ first."))
         if not self.partner_id:
             raise UserError(
