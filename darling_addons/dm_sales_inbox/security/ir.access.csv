@@ -1,0 +1,3 @@
+id,name,model_id,group_id/id,operation,domain
+access_dm_sales_email_salesman,Sales Inbox for sales users,dm.sales.email,sales_team.group_sale_salesman,ru,
+access_dm_sales_email_admin,Sales Inbox for administrators,dm.sales.email,base.group_system,crud,

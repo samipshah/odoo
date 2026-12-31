@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="dm_sales_email_view_list" model="ir.ui.view">
+        <field name="name">dm.sales.email.list</field>
+        <field name="model">dm.sales.email</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" decoration-muted="state == 'dismissed'">
+                <header>
+                    <button name="action_dismiss" type="object" string="Not an RFQ"/>
+                </header>
+                <field name="date" widget="datetime" width="150px"/>
+                <field name="email_from" width="220px"/>
+                <field name="name" width="360px"/>
+                <field name="preview" optional="show"/>
+                <field name="has_attachment" width="95px"/>
+                <field name="user_id" widget="many2one_avatar_user" optional="show" width="130px"/>
+                <field name="hidden_reason" optional="hide"/>
+                <field name="state" widget="badge" decoration-info="state == 'new'" decoration-warning="state == 'rfq'" decoration-success="state == 'quoted'"/>
+                <button name="action_take" type="object" string="Take this RFQ" class="btn-primary" invisible="state not in ('new', 'dismissed')"/>
+                <button name="action_dismiss" type="object" string="Not an RFQ" class="btn-secondary" invisible="state != 'new'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="dm_sales_email_view_form" model="ir.ui.view">
+        <field name="name">dm.sales.email.form</field>
+        <field name="model">dm.sales.email</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_take" type="object" string="Take this RFQ" class="btn-primary" invisible="state not in ('new', 'dismissed')"/>
+                    <button name="action_dismiss" type="object" string="Not an RFQ" invisible="state != 'new'"/>
+                    <button name="action_create_quotation" type="object" string="Create Quotation" class="btn-primary" invisible="state != 'rfq'"/>
+                    <button name="action_create_quotation" type="object" string="Create Another Quotation" invisible="state != 'quoted'"/>
+                    <button name="action_put_back" type="object" string="Put Back" invisible="state not in ('rfq', 'dismissed')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="new,rfq,quoted"/>
+                </header>
+                <sheet>
+                    <div name="button_box" class="oe_button_box">
+                        <button name="action_view_quotations" type="object" class="oe_stat_button" icon="fa-pencil-square-o" invisible="not order_count">
+                            <field name="order_count" widget="statinfo" string="Quotations"/>
+                        </button>
+                    </div>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="email_from"/>
+                            <field name="email_to"/>
+                            <field name="email_cc" invisible="not email_cc"/>
+                            <field name="date"/>
+                        </group>
+                        <group>
+                            <field name="partner_id" placeholder="Select or create the customer" context="{'default_email': reply_address, 'default_is_company': True}" readonly="state == 'quoted'"/>
+                            <field name="reply_address"/>
+                            <field name="user_id"/>
+                            <field name="hidden_reason" invisible="not hidden_reason"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-info" role="status" invisible="state != 'quoted'">
+                        The email and its attachments are now on the quotation.
+                    </div>
+                    <field name="body" readonly="1" invisible="state != 'quoted'"/>
+                </sheet>
+                <chatter reload_on_post="True"/>
+            </form>
+        </field>
+    </record>
+
+    <record id="dm_sales_email_view_search" model="ir.ui.view">
+        <field name="name">dm.sales.email.search</field>
+        <field name="model">dm.sales.email</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" string="Email" filter_domain="['|', '|', ('name', 'ilike', self), ('email_from', 'ilike', self), ('preview', 'ilike', self)]"/>
+                <field name="partner_id"/>
+                <field name="user_id"/>
+                <filter name="todo" string="New Emails" domain="[('state', '=', 'new'), ('hidden_reason', '=', False)]"/>
+                <filter name="my_rfq" string="My RFQs" domain="[('state', 'in', ('rfq', 'quoted')), ('user_id', '=', uid)]"/>
+                <filter name="no_quotation" string="RFQs Without Quotation" domain="[('state', '=', 'rfq')]"/>
+                <separator/>
+                <filter name="hidden" string="Hidden Automatically" domain="[('hidden_reason', '!=', False)]"/>
+                <filter name="dismissed" string="Not an RFQ" domain="[('state', '=', 'dismissed')]"/>
+                <group>
+                    <filter name="by_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="by_user" string="Engineer" context="{'group_by': 'user_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="dm_sales_inbox_action" model="ir.actions.act_window">
+        <field name="name">Sales Inbox</field>
+        <field name="res_model">dm.sales.email</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_todo': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No new emails</p>
+            <p>New emails to the sales address show here. Take the RFQs and create the quotation from them.</p>
+        </field>
+    </record>
+    <record id="dm_sales_all_action" model="ir.actions.act_window">
+        <field name="name">All Sales Emails</field>
+        <field name="res_model">dm.sales.email</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="dm_sales_inbox_menu" name="Sales Inbox" parent="sale.sale_order_menu" action="dm_sales_inbox_action" groups="sales_team.group_sale_salesman" sequence="12"/>
+    <menuitem id="dm_sales_all_menu" name="All Sales Emails" parent="sale.sale_order_menu" action="dm_sales_all_action" groups="sales_team.group_sale_salesman" sequence="13"/>
+</odoo>
