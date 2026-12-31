@@ -169,6 +169,7 @@ class DmSizing(models.Model):
     dim_n = fields.Float("N (mm)", digits=(16, 1), copy=False)
     weight = fields.Float("Weight (kg)", digits=(16, 1), copy=False)
     valve_model = fields.Char("Valve Model", compute="_compute_valve_model", store=True, readonly=False, copy=False)
+    drawing = fields.Binary(compute="_compute_drawing")
     notes = fields.Text("Notes on the Datasheet")
     # The PDF is in the sizing software and only there. Odoo keeps its number.
     record_ref = fields.Char("Number in the Sizing Software", readonly=True, copy=False)
@@ -278,6 +279,12 @@ class DmSizing(models.Model):
                 lever = {"None": "C", "Packed": "P"}.get(sizing.design_lever, "")
             sizing.valve_model = f"{model}-{sizing.orifice_code}-{body}{trim}{inlet}{lever}"
 
+    @api.depends("valve_type", "design_bonnet", "valve_model")
+    def _compute_drawing(self):
+        for sizing in self:
+            sizing.drawing = sizing.response and self.env["dm.sizing.api"]._drawing(
+                sizing.valve_type, sizing.design_bonnet, (sizing.valve_model or "").split("-")[0])
+
     @api.depends("valve_type")
     def _compute_product_tmpl_id(self):
         for sizing in self:
@@ -297,6 +304,8 @@ class DmSizing(models.Model):
             "model": [(self.valve_model or "").split("-")[0]],
             "standard": ["IBR" if self.test_ibr or (self.fluid_kind == "steam" and self.standard == "IBR") else "NON-IBR"],
             "fluid": [self.fluid_kind],
+            # These four decide which parts go in the valve.
+            "bonnet": [self.design_bonnet], "cap": [self.design_cap], "lever": [self.design_lever], "design": [self.design_type],
         }
         return {role: [clean(name) for name in names if name] for role, names in codes.items()}
 
@@ -324,7 +333,7 @@ class DmSizing(models.Model):
 
     @api.depends(
         "product_tmpl_id", "valve_size", "orifice_code", "orifice_diameter", "inlet_class", "outlet_class", "mat_body", "mat_nozzle",
-        "valve_model", "test_ibr", "standard", "fluid_kind")
+        "valve_model", "test_ibr", "standard", "fluid_kind", "design_bonnet", "design_cap", "design_lever", "design_type")
     def _compute_value_ids(self):
         for sizing in self:
             sizing.value_ids = sizing._match_options()[0] if sizing.product_tmpl_id and sizing.orifice_code else False

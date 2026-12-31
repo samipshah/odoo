@@ -1,9 +1,13 @@
 import datetime
+import io
 from unittest.mock import patch
+
+from PIL import Image
 
 from odoo.exceptions import UserError
 from odoo.fields import Command
 from odoo.tests import Form, HttpCase, new_test_user, tagged
+from odoo.tools.binary import BinaryBytes
 
 from odoo.addons.dm_sizing.models import sizing_api
 
@@ -31,6 +35,12 @@ STEAM = {
     "saturated_temperature": {"value": 185.8, "unit": "deg_c"},
 }
 
+PICTURES = {}
+for _bonnet, _color in (("open", "black"), ("closed", "gray")):
+    _file = io.BytesIO()
+    Image.new("RGB", (8, 8), _color).save(_file, "PNG")
+    PICTURES[_bonnet] = _file.getvalue()
+
 
 @tagged("post_install", "-at_install")
 class TestSizing(HttpCase):
@@ -52,13 +62,15 @@ class TestSizing(HttpCase):
             "name": "Relief Valve", "type": "consu", "is_storable": True, "list_price": 100, "dm_sizing_type": "SRV",
             "attribute_line_ids": [
                 line("T Size", "always", "40 X 80", "50x80"), line("T Orifice", "always", "H1-28mm Dia", "J-32.5mm Dia"),
+                line("T Bonnet", "dynamic", "Open Bonnet", "Closed Bonnet"),
                 line("T IBR", "dynamic", "IBR", "NON-IBR"), line("T Fluid", "no_variant", "Steam", "Gas"),
                 line("Set Pressure", "always", "kg/cm2G", custom=True)]})
         cls.env["dm.sizing.option"].create([
             {"product_tmpl_id": cls.valve.id, "role": role, "code": code, "value_id": cls.value[value].id}
             for role, code, value in (
                 ("size", "40 X 80", "40 X 80"), ("size", "50 X 80", "50x80"), ("orifice", "H1", "H1-28mm Dia"), ("standard", "IBR", "IBR"),
-                ("standard", "NON-IBR", "NON-IBR"), ("fluid", "steam", "Steam"), ("fluid", "gas", "Gas"))])
+                ("standard", "NON-IBR", "NON-IBR"), ("fluid", "steam", "Steam"), ("fluid", "gas", "Gas"),
+                ("bonnet", "Open", "Open Bonnet"), ("bonnet", "Closed", "Closed Bonnet"))])
 
     def setUp(self):
         super().setUp()
@@ -88,6 +100,7 @@ class TestSizing(HttpCase):
         api = type(self.env["dm.sizing.api"])
         for name, function in (
             ("_call", call), ("_print", lambda api, kind, props: b"%PDF print " + props["header"]["offer_number"].encode()),
+            ("_drawing", lambda api, valve_type, bonnet, model: BinaryBytes(PICTURES[bonnet.lower()]) if bonnet else False),
             ("_saved_pdf", lambda api, reference: b"%PDF saved " + reference.encode())):
             patcher = patch.object(api, name, function)
             patcher.start()
@@ -166,7 +179,7 @@ class TestSizing(HttpCase):
         line = order.order_line
         self.assertEqual(line.product_uom_qty, 2)
         self.assertEqual(
-            set(line.product_id.product_template_attribute_value_ids.mapped("name")), {"40 X 80", "H1-28mm Dia", "IBR", "kg/cm2G"})
+            set(line.product_id.product_template_attribute_value_ids.mapped("name")), {"40 X 80", "H1-28mm Dia", "Open Bonnet", "IBR", "kg/cm2G"})
         self.assertEqual(line.product_no_variant_attribute_value_ids.name, "Steam")
         self.assertEqual(line.product_custom_attribute_value_ids.custom_value, "10.54")
         # One file, in the sizing software, with the number of the quotation.
@@ -179,6 +192,33 @@ class TestSizing(HttpCase):
         order = self.env["sale.order"].browse(sizing.action_quote()["res_id"])
         values = order._process_attachments_for_template_post(self.env.ref("sale.email_template_edi_sale"))
         self.assertEqual(values[order.id]["attachments"], [(f"Datasheet-{sizing.name}-PSV-1-R0.pdf", b"%PDF saved " + sizing.record_ref.encode())])
+
+    def test_datasheet_selects_the_valve(self):
+        """The bonnet on the datasheet decides the valve, its picture and its model number."""
+        valves = {}
+        for code, value in (("Open", "Open Bonnet"), ("Closed", "Closed Bonnet")):
+            sizing = self.sizing()
+            sizing.action_calculate()
+            sizing.action_to_datasheet()
+            sizing.design_bonnet = code
+            sizing.action_ready()
+            line = self.env["sale.order"].browse(sizing.action_quote()["res_id"]).order_line
+            valves[code] = line.product_id
+            self.assertIn(self.value[value], line.product_id.product_template_attribute_value_ids.product_attribute_value_id)
+            self.assertIn(f"Model: {sizing.valve_model}", line.name)
+        self.assertNotEqual(valves["Open"], valves["Closed"])
+        self.assertNotEqual(valves["Open"].image_128.content, valves["Closed"].image_128.content)
+
+    def test_model_follows_a_change(self):
+        sizing = self.ready()
+        line = self.env["sale.order"].browse(sizing.action_quote()["res_id"]).order_line
+        self.assertIn("Model: SVC500-H1-111O", line.name)
+        sizing.action_change()
+        sizing.design_bonnet = "Closed"
+        sizing.action_ready()
+        sizing.action_quote()
+        self.assertIn("Model: SVC520-H1-111O", line.name)
+        self.assertNotIn("SVC500", line.name)
 
     def test_quotation_without_sizing(self):
         rfq = self.rfq()

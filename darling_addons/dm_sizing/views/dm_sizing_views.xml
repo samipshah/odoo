@@ -21,6 +21,7 @@
                     <field name="is_outdated" invisible="1"/>
                     <field name="is_too_small" invisible="1"/>
                     <field name="company_id" invisible="1"/>
+                    <field name="drawing" widget="image" class="oe_avatar" options="{'size': [120, 140]}" invisible="not drawing" readonly="1"/>
                     <div class="oe_title"><h1><field name="name"/></h1></div>
                     <group>
                         <group>
@@ -92,6 +93,7 @@
                                     <div class="o_row"><field name="orifice_code" class="oe_inline"/><field name="orifice_diameter" class="oe_inline"/><span>mm</span></div>
                                     <field name="rated_text"/>
                                     <field name="spring_code" readonly="1"/>
+                                    <field name="valve_model" string="Model" readonly="1"/>
                                 </group>
                                 <group>
                                     <field name="needed_area" invisible="without_flow"/>

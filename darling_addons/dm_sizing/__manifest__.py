@@ -1,7 +1,7 @@
 {
     "name": "Darling Muesco: Sizing and Datasheet",
     "summary": "Size a relief valve and make its datasheet between the RFQ and the quotation, with the sizing software.",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.1.0",
     "category": "Sales/Sales",
     "license": "LGPL-3",
     "author": "Darling Muesco",

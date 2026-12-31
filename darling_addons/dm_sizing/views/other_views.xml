@@ -24,6 +24,10 @@
         <field name="model">sale.order</field>
         <field name="inherit_id" ref="sale.view_order_form"/>
         <field name="arch" type="xml">
+            <!-- For the person who writes the quotation. The company setting "display_product_images_on_so" keeps it off the PDF. -->
+            <xpath expr="//field[@name='order_line']//list//column[@name='product_and_description']" position="before">
+                <field name="dm_image" widget="image" options="{'size': [38, 38]}" string="" optional="show"/>
+            </xpath>
             <xpath expr="//header" position="inside">
                 <button name="action_dm_size_valve" type="object" string="Size a Valve" groups="sales_team.group_sale_salesman" invisible="state not in ('draft', 'sent') or not id"/>
             </xpath>

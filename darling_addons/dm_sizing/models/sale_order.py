@@ -42,6 +42,17 @@ class SaleOrderLine(models.Model):
     _inherit = "sale.order.line"
 
     dm_sizing_ids = fields.One2many("dm.sizing", "order_line_id", "Sizing")
+    dm_image = fields.Image("Picture", related="product_id.image_128")
+
+    @api.depends("dm_sizing_ids.valve_model")
+    def _compute_name(self):
+        return super()._compute_name()
+
+    def _get_sale_order_line_multiline_description_sale(self):
+        """The customer finds the same model number on the quotation and on the datasheet."""
+        text = super()._get_sale_order_line_multiline_description_sale()
+        models = [model for model in self.sudo().dm_sizing_ids.mapped("valve_model") if model]
+        return "\n".join(filter(None, [text, models and self.env._("Model: %s", ", ".join(models))]))
 
     def unlink(self):
         # The sizing stays, and somebody can add it to the quotation again.

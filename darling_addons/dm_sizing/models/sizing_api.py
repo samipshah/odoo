@@ -8,15 +8,18 @@ import base64
 import datetime
 import hashlib
 import hmac
+import io
 import json
 import logging
 import time
 from urllib.parse import quote
 
 import requests
+from PIL import Image
 
 from odoo import api, models
 from odoo.exceptions import UserError
+from odoo.tools.binary import BinaryBytes
 
 _logger = logging.getLogger(__name__)
 
@@ -147,6 +150,32 @@ class DmSizingApi(models.AbstractModel):
             _logger.warning("Datasheet printer: %s", error)
             raise UserError(self.env._("Odoo cannot print the datasheet. Try again in a minute.")) from error
         return reply.content
+
+    @api.model
+    def _drawing(self, valve_type, bonnet, model):
+        """The drawing that the datasheet shows for this valve, or False. A missing picture must not stop the work."""
+        url = self.env["ir.config_parameter"].sudo().get_str("dm_sizing.printer_url")
+        if not url or not (bonnet or valve_type == "TRV"):
+            return False
+        params = {"type": valve_type, "bonnet": bonnet or "", "model": model or ""}
+        key = (self.env.cr.dbname, "drawing", *params.values())
+        until, image = _lists.get(key, (0, False))
+        if until < time.time():
+            try:
+                reply = requests.get(f"{url}/image", params=params, timeout=5)
+                reply.raise_for_status()
+                # The drawing is black on nothing, and the dark theme would hide it.
+                drawing = Image.open(io.BytesIO(reply.content)).convert("RGBA")
+                paper = Image.new("RGBA", drawing.size, "white")
+                paper.alpha_composite(drawing)
+                file = io.BytesIO()
+                paper.convert("RGB").save(file, "PNG")
+                image, until = BinaryBytes(file.getvalue()), time.time() + LIST_SECONDS
+            except (requests.RequestException, OSError) as error:
+                _logger.warning("Datasheet printer: no drawing for %s: %s", params, error)
+                image, until = False, time.time() + 30
+            _lists[key] = (until, image)
+        return image
 
     @api.model
     def _spring(self, orifice, pressure):
