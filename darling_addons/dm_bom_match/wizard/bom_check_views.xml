@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="dm_bom_check_view_form" model="ir.ui.view">
+        <field name="name">dm.bom.check.form</field>
+        <field name="model">dm.bom.check</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="bom_id" invisible="1"/>
+                    <field name="product_tmpl_id" invisible="1"/>
+                    <field name="possible_value_ids" invisible="1"/>
+                    <field name="value_ids" widget="many2many_tags" options="{'no_create': True}" placeholder="Select a size, class and material"/>
+                    <field name="product_id" invisible="not product_id" options="{'no_open': True}"/>
+                </group>
+                <field name="result" readonly="1" nolabel="1"/>
+                <footer><button string="Close" special="cancel" class="btn-secondary"/></footer>
+            </form>
+        </field>
+    </record>
+</odoo>

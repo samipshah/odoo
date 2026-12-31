@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="dm_bom_table_view_form" model="ir.ui.view">
+        <field name="name">dm.bom.table.form</field>
+        <field name="model">dm.bom.table</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title"><label for="name"/><h1><field name="name" placeholder="e.g. Valve size to cap size"/></h1></div>
+                    <group>
+                        <field name="source_attribute_id" options="{'no_create': True}"/>
+                        <field name="target_attribute_id" options="{'no_create': True}"/>
+                    </group>
+                    <field name="line_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="source_attribute_id" column_invisible="1"/>
+                            <field name="target_attribute_id" column_invisible="1"/>
+                            <field name="source_value_ids" widget="many2many_tags" options="{'no_create': True}" context="{'show_attribute': False}"/>
+                            <field name="target_value_id" options="{'no_create': True}" context="{'show_attribute': False}"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="dm_bom_table_view_list" model="ir.ui.view">
+        <field name="name">dm.bom.table.list</field>
+        <field name="model">dm.bom.table</field>
+        <field name="arch" type="xml">
+            <list><field name="name"/><field name="source_attribute_id"/><field name="target_attribute_id"/></list>
+        </field>
+    </record>
+    <record id="dm_bom_table_action" model="ir.actions.act_window">
+        <field name="name">Part Selection Tables</field>
+        <field name="res_model">dm.bom.table</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="dm_bom_table_menu" parent="mrp.menu_mrp_bom" action="dm_bom_table_action" groups="mrp.group_mrp_manager" sequence="50"/>
+</odoo>
