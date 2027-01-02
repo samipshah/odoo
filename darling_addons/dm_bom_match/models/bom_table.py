@@ -14,23 +14,32 @@ class DmBomTable(models.Model):
     target_attribute_id = fields.Many2one("product.attribute", "Attribute of the Part", required=True)
     by_pressure = fields.Boolean(
         "Depends on the Set Pressure", help="Each line is for a range of set pressure, for example to select the spring.")
+    with_quantity = fields.Boolean(
+        "Gives the Quantity", help="Each line also says how many pieces one valve needs, for example 4 or 12 studs.")
     line_ids = fields.One2many("dm.bom.table.line", "table_id", "Lines", copy=True)
     rule_ids = fields.One2many("dm.bom.part.rule", "table_id")
 
-    def _lookup(self, source_value, pressure=0.0):
+    def _find_line(self, source_value, pressure=0.0):
         lines = self.line_ids.filtered(lambda line: source_value in line.source_value_ids)
         if self.by_pressure:
             # Without a pressure there is no answer: 0 would silently give the weakest spring.
             lines = lines.filtered(lambda line: 0 < pressure and line.pressure_from <= pressure < line.pressure_to)
-        return lines[:1].target_value_id
+        return lines[:1]
 
-    @api.constrains("line_ids", "source_attribute_id", "target_attribute_id", "by_pressure")
+    def _lookup(self, source_value, pressure=0.0):
+        return self._find_line(source_value, pressure).target_value_id
+
+    @api.constrains("line_ids", "source_attribute_id", "target_attribute_id", "by_pressure", "with_quantity")
     def _check_lines(self):
         for table in self:
             seen = self.env["product.attribute.value"]
             if table.by_pressure:
                 table._check_pressures()
             for line in table.line_ids:
+                if table.with_quantity and line.quantity <= 0:
+                    raise ValidationError(self.env._(
+                        "%(table)s: enter the quantity for %(value)s.",
+                        table=table.name, value=", ".join(line.source_value_ids.mapped("name"))))
                 if not table.by_pressure and (double := seen & line.source_value_ids):
                     raise ValidationError(self.env._(
                         "%(table)s: %(value)s is in two lines.", table=table.name, value=double[0].name))
@@ -82,8 +91,9 @@ class DmBomTableLine(models.Model):
         "product.attribute.value", "The Part Has", required=True, ondelete="restrict",
         domain="[('attribute_id', '=', target_attribute_id)]",
     )
+    quantity = fields.Float(default=1.0, digits="Product Unit")
 
-    @api.constrains("source_value_ids", "target_value_id", "pressure_from", "pressure_to")
+    @api.constrains("source_value_ids", "target_value_id", "pressure_from", "pressure_to", "quantity")
     def _check_table(self):
         self.table_id._check_lines()
 

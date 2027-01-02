@@ -125,6 +125,25 @@ class TestBomMatch(TransactionCase):
         with self.assertRaises(ValidationError):
             self.table.line_ids[1].source_value_ids += self.value["40x50"]
 
+    def test_quantity_from_the_table(self):
+        def caps(*names):
+            order = self.order(*names)
+            return order.move_raw_ids.filtered(lambda m: m.product_id.product_tmpl_id == self.cap).product_uom_qty
+        self.part[self.cap].product_qty = 3
+        self.assertEqual(caps("40x50", "WCB", "Gas"), 6)
+        self.table.line_ids[0].quantity = 4
+        self.table.line_ids[1].quantity = 12
+        self.assertEqual(caps("40x50", "WCB", "Gas"), 6, "The table does not give the quantity yet")
+        self.table.with_quantity = True
+        self.assertEqual(caps("40x50", "WCB", "Gas"), 8)
+        self.assertEqual(caps("80x100", "WCB", "Gas"), 24)
+        self.table.line_ids[1].quantity = 16
+        self.assertEqual(caps("80x100", "WCB", "Gas"), 32)
+        check = self.env["dm.bom.check"].create({"bom_id": self.master.id, "value_ids": self.master.possible_product_template_attribute_value_ids.filtered(lambda v: v.name == "80x100").ids})
+        self.assertIn("16 Units", check.result)
+        with self.assertRaises(ValidationError):
+            self.table.line_ids[0].quantity = 0
+
     def test_two_levels_operations_and_overview(self):
         rough = self.template("Rough", Size=["40x50", "40x80", "80x100"], Material=["WCB", "CF8M"])
         self.env["mrp.bom"].create({"product_tmpl_id": self.body.id, "dm_part_ids": [Command.create({"product_tmpl_id": rough.id})]})

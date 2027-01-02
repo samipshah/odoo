@@ -51,7 +51,7 @@ class DmBomCheck(models.TransientModel):
                 Markup("<tr><td>%s</td><td>%s</td><td class='text-end'>%s %s</td></tr>") % (
                     part.product_tmpl_id.name,
                     ", ".join(variant.product_template_attribute_value_ids.mapped("name")) or "-",
-                    f"{part.product_qty:g}", part.uom_id.name)
+                    f"{part._quantity(combination, check.pressure):g}", part.uom_id.name)
                 for part, variant in found
             )
             warning = Markup("")

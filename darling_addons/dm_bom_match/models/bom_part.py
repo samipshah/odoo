@@ -83,13 +83,20 @@ class DmBomPart(models.Model):
         boms._dm_forget_variant_boms()
         return result
 
+    @api.constrains("rule_ids")
+    def _check_one_quantity(self):
+        for part in self:
+            if len(part.rule_ids.filtered(lambda rule: rule.mode == "table").table_id.filtered("with_quantity")) > 1:
+                raise ValidationError(self.env._(
+                    "%s: only one table can give the quantity.", part.product_tmpl_id.name))
+
     @api.constrains("product_tmpl_id", "bom_id")
     def _check_not_itself(self):
         for part in self:
             if part.product_tmpl_id == part.bom_id.product_tmpl_id:
                 raise ValidationError(self.env._("A product cannot be a part of itself."))
 
-    @api.depends("rule_ids.mode", "rule_ids.value_id", "rule_ids.table_id", "rule_ids.attribute_id")
+    @api.depends("rule_ids.mode", "rule_ids.value_id", "rule_ids.table_id.with_quantity", "rule_ids.attribute_id")
     def _compute_rule_summary(self):
         for part in self:
             same = part.rule_ids.filtered(lambda rule: rule.mode == "same").attribute_id.mapped("name")
@@ -143,6 +150,15 @@ class DmBomPart(models.Model):
             combination & self.apply_value_ids.filtered(lambda v: v.attribute_id == attribute)
             for attribute in self.apply_value_ids.attribute_id
         )
+
+    def _quantity(self, combination, pressure=0.0):
+        """How many pieces one valve needs: from a table that gives it, or the quantity of the part."""
+        self.ensure_one()
+        table = self.rule_ids.filtered(lambda rule: rule.mode == "table").table_id.filtered("with_quantity")[:1]
+        if not table:
+            return self.product_qty
+        source = combination.filtered(lambda v: v.attribute_id == table.source_attribute_id).product_attribute_value_id
+        return table._find_line(source, pressure or self.bom_id.dm_pressure).quantity or self.product_qty
 
     def _find_variant(self, combination, pressure=0.0):
         """Return (part variant, problem). Exactly one of them is empty.
@@ -232,7 +248,9 @@ class DmBomPartRule(models.Model):
         self.ensure_one()
         how = {
             "todo": "?",
-            "table": self.table_id.name or "?",
+            "table": (
+                self.env._("%s, with the quantity", self.table_id.name) if self.table_id.with_quantity
+                else self.table_id.name or "?"),
             "fixed": self.value_id.name or "?",
         }.get(self.mode)
         return f"{self.attribute_id.name}: {how}"

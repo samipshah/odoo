@@ -104,7 +104,7 @@ class MrpBom(models.Model):
         lines = [{
             "sequence": part.sequence,
             "product_id": variant.id,
-            "product_qty": part.product_qty,
+            "product_qty": part._quantity(valve.sudo().product_template_attribute_value_ids),
             "uom_id": part.uom_id.id,
             "operation_id": operation_id(part),
         } for part, variant in found]
